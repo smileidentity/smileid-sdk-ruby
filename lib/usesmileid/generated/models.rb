@@ -400,6 +400,20 @@ module SmileID
           new(hash)
         end
       end
+
+      class RateLimitResetResponse
+        attr_reader :message, :status, :raw
+
+        def initialize(hash)
+          @message = hash['message']
+          @status = hash['status']
+          @raw = hash
+        end
+
+        def self.from(hash)
+          new(hash)
+        end
+      end
     end
   end
 end

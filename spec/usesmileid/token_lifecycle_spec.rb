@@ -88,7 +88,7 @@ RSpec.describe 'token lifecycle' do
   end
 
   def stub_ok(method, path)
-    status = method == :get ? 200 : 202
+    status = method == :get || path.end_with?('rate_limit_reset') ? 200 : 202
     body = path.include?('status') ? status_body : accepted_body
     stub_request(method, /\A#{Regexp.escape(TestHelpers::SANDBOX + path)}(\?.*)?\z/)
       .to_return(status: status, body: body, headers: json_headers)
@@ -137,7 +137,13 @@ RSpec.describe 'token lifecycle' do
       'report_fraud' => [:post, '/v3/users/user-1/report_fraud',
                          -> { client.users.flag_fraud('user-1', **fraud) }],
       'id_status' => [:get, '/v3/services/id_status',
-                      -> { client.services.id_status(country: 'NG', id_type: 'NIN') }]
+                      -> { client.services.id_status(country: 'NG', id_type: 'NIN') }],
+      'reset_id_number_rate_limit' => [:post, '/v3/services/id_number_rate_limit_reset',
+                                       lambda {
+                                         client.services.reset_id_number_rate_limit(
+                                           country: 'NG', id_type: 'BVN', id_number: '1'
+                                         )
+                                       }]
     }
   end
 
@@ -155,7 +161,7 @@ RSpec.describe 'token lifecycle' do
     end
   end
 
-  %w[status replay report_fraud id_status].each do |name|
+  %w[status replay report_fraud id_status reset_id_number_rate_limit].each do |name|
     it "sends no token body for #{name}" do
       method, path, call = unbound_calls.fetch(name)
       token_stub = stub_token
@@ -175,6 +181,7 @@ RSpec.describe 'token lifecycle' do
     expect(SmileID::Client::PRODUCT_BY_PATH).to include(expected)
     unbound = SmileID::Generated::Operations::OPS.values.reject(&:product)
     expect(unbound.map(&:path)).to include('/v3/status/{job_id}', '/v3/services/id_status',
+                                           '/v3/services/id_number_rate_limit_reset',
                                            '/v3/smile_links', '/v3/smile_links/{ref_id}')
     expect(SmileID::Client::PRODUCT_BY_PATH).to include('/v3/address' => 'address_verification',
                                                         '/v3/phone' => 'phone_number_verification')

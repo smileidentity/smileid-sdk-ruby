@@ -688,6 +688,31 @@ RSpec.describe 'request routing' do
       expect(response.last_hour_success_rate).to eq('95%')
     end
 
+    it 'sends the golden multipart shape for reset_id_number_rate_limit with an unbound token' do
+      captured = nil
+      stub_request(:post, "#{TestHelpers::SANDBOX}/v3/services/id_number_rate_limit_reset")
+        .to_return do |request|
+          captured = request
+          { status: 200,
+            body: JSON.generate(message: 'Rate limit reset successful', status: 'OK'),
+            headers: { 'Content-Type' => 'application/json' } }
+        end
+
+      response = client.services.reset_id_number_rate_limit(country: 'NG', id_type: 'BVN',
+                                                            id_number: '00000000000')
+
+      expect(captured.headers['Content-Type']).to start_with('multipart/form-data; boundary=')
+      expect(captured.headers['Smileid-Token']).to eq(jwt)
+      expect(captured.headers).not_to include('Smileid-Partner-Id')
+      body = captured.body.dup.force_encoding('UTF-8')
+      expect(body.scan('Content-Disposition').length).to eq(3)
+      expect(body).to include("name=\"country\"\r\n\r\nNG\r\n")
+      expect(body).to include("name=\"id_type\"\r\n\r\nBVN\r\n")
+      expect(body).to include("name=\"id_number\"\r\n\r\n00000000000\r\n")
+      expect(response.message).to eq('Rate limit reset successful')
+      expect(response.status).to eq('OK')
+    end
+
     it 'passes supported_documents query params' do
       stub = stub_request(:get, "#{TestHelpers::SANDBOX}/v3/services/supported_documents")
              .with(query: { 'continent' => 'AFRICA', 'country_code' => 'NG', 'locale' => 'en-GB' })

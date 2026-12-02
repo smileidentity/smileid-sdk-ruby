@@ -1,5 +1,5 @@
 {
-  "spec_tag": "v3.1215.0",
+  "spec_tag": "v3.1254.0",
   "operations": {
     "getAmlMonitoringNews": {
       "method": "client.aml_monitoring.news",
@@ -12,6 +12,10 @@
     "getIdStatus": {
       "method": "client.services.id_status",
       "path": "GET /v3/services/id_status"
+    },
+    "resetIdNumberRateLimit": {
+      "method": "client.services.reset_id_number_rate_limit",
+      "path": "POST /v3/services/id_number_rate_limit_reset"
     },
     "getSupportedDocuments": {
       "method": "client.services.supported_documents",

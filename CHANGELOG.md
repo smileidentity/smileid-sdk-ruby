@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `services.reset_id_number_rate_limit` (`POST /v3/services/id_number_rate_limit_reset`): clears the rate limit block on one ID number, given `country`, `id_type` and `id_number`. It returns a `RateLimitResetResponse` and succeeds whether or not the number was blocked. It needs no product claim, so a token bound to a product is refused with a 403.
+
 ## [13.3.0] - 2026-12-01
 
 ### Added
