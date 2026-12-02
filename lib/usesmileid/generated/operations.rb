@@ -175,6 +175,11 @@ module SmileID
           http_method: :get, path: '/v3/services/id_status', authenticated: true,
           partner_id_header: false, body_kind: nil, idempotent: true,
           success_statuses: [200]
+        ),
+        reset_id_number_rate_limit: Operation.new(
+          http_method: :post, path: '/v3/services/id_number_rate_limit_reset', authenticated: true,
+          partner_id_header: false, body_kind: :multipart, idempotent: false,
+          success_statuses: [200]
         )
       }.freeze
 

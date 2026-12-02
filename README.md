@@ -439,6 +439,9 @@ smile.services.supported_documents(country_code: "NG").valid_documents
 
 smile.services.id_status(country: "NG", id_type: "BVN")
 # => #<IdStatusResponse last_known_status="online" last_hour_success_rate="95%" ...>
+
+smile.services.reset_id_number_rate_limit(country: "NG", id_type: "BVN", id_number: "00000000000")
+# => #<RateLimitResetResponse message="Rate limit reset successful" status="OK">
 ```
 
 ## Error handling
