@@ -4,6 +4,6 @@ require 'spec_helper'
 
 RSpec.describe SmileID do
   it 'has a version number' do
-    expect(SmileID::VERSION).to eq('13.3.0')
+    expect(SmileID::VERSION).to eq('13.4.0')
   end
 end
