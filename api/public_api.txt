@@ -25,6 +25,7 @@ class SmileID::Generated::Models::EnhancedKycResult < Object
 class SmileID::Generated::Models::IdStatusResponse < Object
 class SmileID::Generated::Models::JobStatus < Object
 class SmileID::Generated::Models::OneTimeAmlResult < Object
+class SmileID::Generated::Models::RateLimitResetResponse < Object
 class SmileID::Generated::Models::SmileLink < Object
 class SmileID::Generated::Models::SmileLinkCreated < Object
 class SmileID::Generated::Models::SmileLinkList < Object
@@ -258,6 +259,11 @@ method SmileID::Generated::Models::OneTimeAmlResult#user_id()
 method SmileID::Generated::Models::OneTimeAmlResult#user_provided_info()
 method SmileID::Generated::Models::OneTimeAmlResult.from(hash, headers = ?)
 method SmileID::Generated::Models::OneTimeAmlResult.new(hash, headers = ?)
+method SmileID::Generated::Models::RateLimitResetResponse#message()
+method SmileID::Generated::Models::RateLimitResetResponse#raw()
+method SmileID::Generated::Models::RateLimitResetResponse#status()
+method SmileID::Generated::Models::RateLimitResetResponse.from(hash)
+method SmileID::Generated::Models::RateLimitResetResponse.new(hash)
 method SmileID::Generated::Models::SmileLink#attention()
 method SmileID::Generated::Models::SmileLink#block()
 method SmileID::Generated::Models::SmileLink#callback_url()
@@ -374,6 +380,7 @@ method SmileID::Resources::Phone#verify(country:, phone_number:, user_details:, 
 method SmileID::Resources::Phone.new(client)
 method SmileID::Resources::Services#bank_codes(country: ?, timeout: ?)
 method SmileID::Resources::Services#id_status(country:, id_type:, timeout: ?)
+method SmileID::Resources::Services#reset_id_number_rate_limit(country:, id_type:, id_number:, timeout: ?)
 method SmileID::Resources::Services#supported_documents(continent: ?, country_code: ?, locale: ?, timeout: ?)
 method SmileID::Resources::Services#supported_id_types(country: ?, timeout: ?)
 method SmileID::Resources::Services.new(client)

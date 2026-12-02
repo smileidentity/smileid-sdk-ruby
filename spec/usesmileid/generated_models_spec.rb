@@ -94,6 +94,15 @@ RSpec.describe SmileID::Generated::Models do
     end
   end
 
+  describe SmileID::Generated::Models::RateLimitResetResponse do
+    it 'reads every wire field' do
+      hash = { 'message' => 'Rate limit reset successful', 'status' => 'OK' }
+      response = described_class.from(hash)
+      expect([response.message, response.status,
+              response.raw]).to eq(['Rate limit reset successful', 'OK', hash])
+    end
+  end
+
   describe SmileID::Generated::Models::EnhancedKycResult do
     let(:body) { { 'status' => 'clear', 'job_id' => 'job_body', 'user_id' => 'user_body' } }
 

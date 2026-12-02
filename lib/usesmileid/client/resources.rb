@@ -682,6 +682,14 @@ module SmileID
         response = @client.call(:id_status, query: query, timeout: timeout)
         Generated::Models::IdStatusResponse.from(response.json)
       end
+
+      # Clears the rate limit block on one ID number. Succeeds whether or not the
+      # number was blocked. Needs a token with no product claim.
+      def reset_id_number_rate_limit(country:, id_type:, id_number:, timeout: nil)
+        form = { 'country' => country, 'id_type' => id_type, 'id_number' => id_number }
+        response = @client.call(:reset_id_number_rate_limit, form: form, timeout: timeout)
+        Generated::Models::RateLimitResetResponse.from(response.json)
+      end
     end
   end
 end
