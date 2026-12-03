@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [13.4.0] - 2026-12-02
+
 ### Added
 
 - `services.reset_id_number_rate_limit` (`POST /v3/services/id_number_rate_limit_reset`): clears the rate limit block on one ID number, given `country`, `id_type` and `id_number`. It returns a `RateLimitResetResponse` and succeeds whether or not the number was blocked. It needs no product claim, so a token bound to a product is refused with a 403.
@@ -99,7 +101,8 @@ First public release.
 - Typed errors under `SmileID::Errors`, keyed on HTTP status.
 - Bank codes, supported ID types and supported documents lookups.
 
-[Unreleased]: https://github.com/smileidentity/smileid-sdk-ruby/compare/v13.3.0...HEAD
+[Unreleased]: https://github.com/smileidentity/smileid-sdk-ruby/compare/v13.4.0...HEAD
+[13.4.0]: https://github.com/smileidentity/smileid-sdk-ruby/compare/v13.3.0...v13.4.0
 [13.3.0]: https://github.com/smileidentity/smileid-sdk-ruby/compare/v13.2.0...v13.3.0
 [13.2.0]: https://github.com/smileidentity/smileid-sdk-ruby/compare/v13.1.0...v13.2.0
 [13.1.0]: https://github.com/smileidentity/smileid-sdk-ruby/compare/v13.0.0...v13.1.0
