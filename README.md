@@ -342,6 +342,8 @@ accepted = smile.biometric.enroll(
 )
 ```
 
+To let a passing job replace the selfie of a user who is already enrolled, set `allow_new_enroll: true` and pass that user's `user_id`. `biometric.compare` takes the same option. The SDK sends it on the token request, the only place the API accepts it.
+
 ### Biometric authentication
 
 `user_id` is required and must match an enrolled user. The selfie and liveness images are always required.
@@ -376,6 +378,7 @@ status = smile.verifications.retrieve("job_01h8x9y2z3a4b5c6d7e8f9g0h1")
 status.status      # "processing", "not_found", or the decision: "clear", "block", "attention", "error"
 status.complete?   # true when terminal, i.e. neither processing nor not_found
 status.message     # e.g. "Job completed"
+status.created_at  # when the API generated this response, e.g. "2026-07-07T12:34:56.000Z"
 ```
 
 A job the API does not know yet returns a status of `not_found` rather than raising an error, so you can poll safely right after submission.
@@ -439,6 +442,10 @@ smile.services.supported_documents(country_code: "NG").valid_documents
 
 smile.services.id_status(country: "NG", id_type: "BVN")
 # => #<IdStatusResponse last_known_status="online" last_hour_success_rate="95%" ...>
+
+# Sandbox only: fake the provider's state to test how your flow handles it.
+# One of online (the default), interruption, offline or no_data (a 400 error).
+smile.services.id_status(country: "NG", id_type: "BVN", sandbox_status: "offline")
 
 smile.services.reset_id_number_rate_limit(country: "NG", id_type: "BVN", id_number: "00000000000")
 # => #<RateLimitResetResponse message="Rate limit reset successful" status="OK">
