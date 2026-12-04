@@ -228,6 +228,55 @@ RSpec.describe 'retry policy' do
     expect(stub).to have_been_requested.once
   end
 
+  # The server does a plain update with no emails, webhooks or charges, so a
+  # repeat is safe.
+  it 'retries smile_links.update on 5xx and connection errors' do
+    stub_token
+    stub = stub_request(:put, "#{TestHelpers::SANDBOX}/v3/smile_links/ref-1")
+           .to_return(error_response(503)).then
+           .to_raise(Errno::ECONNREFUSED).then
+           .to_return(status: 200, body: JSON.generate(ref_id: 'ref-1', name: 'Onboarding'),
+                      headers: { 'Content-Type' => 'application/json' })
+
+    expect(client.smile_links.update('ref-1', is_disabled: true).ref_id).to eq('ref-1')
+    expect(stub).to have_been_requested.times(3)
+  end
+
+  describe 'aml.submit_sync' do
+    let(:aml_args) do
+      { countries: ['NG'], full_name: 'John Doe',
+        user_details: valid_user_details, consent: valid_consent }
+    end
+
+    before { stub_token }
+
+    # A repeated idempotency key returns the original result instead of a
+    # second, billed screening, so the call is retried like a GET.
+    it 'retries 408, 5xx and connection errors when an idempotency_key is sent' do
+      stub = stub_request(:post, "#{TestHelpers::SANDBOX}/v3/aml/sync")
+             .to_return(error_response(408), error_response(503)).then
+             .to_raise(Errno::ECONNREFUSED).then
+             .to_return(status: 200, body: JSON.generate(status: 'clear', job_id: 'job_1'),
+                        headers: { 'Content-Type' => 'application/json' })
+
+      result = build_client(max_retries: 3)
+               .aml.submit_sync(**aml_args, idempotency_key: 'onboarding-8f14e45fceea167a')
+      expect(result.status).to eq('clear')
+      expect(stub).to have_been_requested.times(4)
+      expect(a_request(:post, "#{TestHelpers::SANDBOX}/v3/aml/sync")
+        .with(headers: { 'SmileID-Idempotency-Key' => 'onboarding-8f14e45fceea167a' }))
+        .to have_been_made.times(4)
+    end
+
+    it 'never retries without an idempotency_key' do
+      stub = stub_request(:post, "#{TestHelpers::SANDBOX}/v3/aml/sync")
+             .to_return(error_response(503))
+
+      expect { client.aml.submit_sync(**aml_args) }.to raise_error(SmileID::Errors::APIError)
+      expect(stub).to have_been_requested.once
+    end
+  end
+
   it 'never retries report_fraud' do
     stub_token
     stub = stub_request(:post, "#{TestHelpers::SANDBOX}/v3/users/user-1/report_fraud")

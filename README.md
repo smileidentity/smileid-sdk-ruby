@@ -70,7 +70,7 @@ Non-production environments match test identities on given names + last name + e
 | Option | Default | Purpose |
 |---|---|---|
 | `timeout` | 30 | Per-request timeout in seconds. Every method also accepts a per-call `timeout:` override. |
-| `max_retries` | 2 | Retries for idempotent calls only (status and services reads, and the internal token fetch). Job submissions are never retried automatically. |
+| `max_retries` | 2 | Retries for idempotent calls only: reads, `smile_links.update`, `aml.submit_sync` with an `idempotency_key:`, and the internal token fetch. Other job submissions are never retried automatically. |
 | `http_client` | SDK default | Inject your own `Faraday::Connection` for testing or proxies. |
 
 ## Shared inputs
@@ -185,7 +185,7 @@ accepted = smile.aml.submit(
 )
 ```
 
-`aml.submit_sync` takes the same arguments but returns the result in the response, so `callback_url` is optional. Pass an `idempotency_key:` (16 to 128 characters of `A-Z a-z 0-9 - _`) so a retry returns the original result instead of a second billed screening. A provider timeout raises `SmileID::Errors::SmileIDError` with `status_code` 408. Nothing is billed and the job is final in `error`, so resubmit rather than reading its status, with the same `idempotency_key:` to make the resubmission safe to repeat. A 500 that has a `job_id` means the job exists: read its outcome with `verifications.retrieve(error.job_id)`.
+`aml.submit_sync` takes the same arguments but returns the result in the response, so `callback_url` is optional. Pass an `idempotency_key:` (16 to 128 characters of `A-Z a-z 0-9 - _`; any other key raises `ValidationError` before a request is sent) so a retry returns the original result instead of a second billed screening. With a key the SDK retries the call itself on connection errors and on 408, 429 and 5xx, up to `max_retries`; without one it never retries. A provider timeout raises `SmileID::Errors::SmileIDError` with `status_code` 408. Nothing is billed and the job is final in `error`, so resubmit rather than reading its status, with the same `idempotency_key:` to make the resubmission safe to repeat. A 500 that has a `job_id` means the job exists: read its outcome with `verifications.retrieve(error.job_id)`.
 
 ```ruby
 result = smile.aml.submit_sync(
@@ -257,6 +257,19 @@ accepted = smile.documents.verify(
                     "live4.jpg", "live5.jpg", "live6.jpg"],
   document: "doc_front.jpg",
   document_back: "doc_back.jpg",  # optional
+  country: "NG",
+  user_details: user_details,
+  consent: consent
+)
+```
+
+To compare the document against a user's enrolled selfie instead of a fresh capture, set `use_enrolled_image: true` and pass the enrolled `user_id`. The SDK then does not send `selfie_image`, which the API would ignore. `liveness_images` may be left out, or sent to be checked against the enrolled selfie. If the user has no enrolled selfie, the job ends with status `error`. The same option works on `verify_enhanced` and `verify_residency`.
+
+```ruby
+accepted = smile.documents.verify(
+  use_enrolled_image: true,
+  user_id: "user-123",
+  document: "doc_front.jpg",
   country: "NG",
   user_details: user_details,
   consent: consent
