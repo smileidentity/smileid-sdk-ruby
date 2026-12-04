@@ -32,10 +32,11 @@ RSpec.describe SmileID::Generated::Models do
     end
 
     it 'keeps every wire field and the raw hash' do
-      hash = { 'status' => 'clear', 'job_id' => 'job_1', 'user_id' => 'user_1', 'message' => 'done' }
+      hash = { 'status' => 'clear', 'job_id' => 'job_1', 'user_id' => 'user_1', 'message' => 'done',
+               'created_at' => '2026-07-07T12:34:56.000Z' }
       status = described_class.from(hash)
-      expect([status.status, status.job_id, status.user_id, status.message, status.raw])
-        .to eq(['clear', 'job_1', 'user_1', 'done', hash])
+      expect([status.status, status.job_id, status.user_id, status.message, status.created_at, status.raw])
+        .to eq(['clear', 'job_1', 'user_1', 'done', '2026-07-07T12:34:56.000Z', hash])
     end
   end
 

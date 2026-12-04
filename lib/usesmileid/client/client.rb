@@ -84,13 +84,21 @@ module SmileID
     # typed error (spec section 2A, 7). Every authenticated call mints its own
     # token; retries of an idempotent call reuse it.
     #
+    # The SDK's own resources send user_id in the form. user_id_header sends
+    # the legacy User-ID header instead and is kept only for direct callers.
+    # use_enrolled_image and allow_new_enroll are token grants: they go on the
+    # token request, never in the job body.
+    #
     # @return [SmileID::Response] on a success status for the operation.
     def call(op_key, form: nil, path_params: {}, query: {}, user_id_header: nil, timeout: nil,
-             use_enrolled_image: false, extra_headers: nil)
+             use_enrolled_image: false, allow_new_enroll: false, extra_headers: nil)
       op = Generated::Operations.fetch(op_key)
       url = @config.base_url + interpolate(op.path, path_params)
       content_type, body = serialize(op, form)
-      token = mint_token(op, form, user_id_header, use_enrolled_image, timeout) if op.authenticated
+      if op.authenticated
+        grants = { 'use_enrolled_image' => use_enrolled_image, 'allow_new_enroll' => allow_new_enroll }
+        token = mint_token(op, form, user_id_header, grants, timeout)
+      end
 
       headers = build_headers(op, content_type, user_id_header, token).merge(extra_headers || {})
       response = @transport.send_request(
@@ -121,17 +129,23 @@ module SmileID
     end
 
     # The token is bound to this one request's user and product. A grant
-    # (use_enrolled_image) authorises a captureless job for one user, so it must
-    # never reach another call's token.
-    def mint_token(op, form, user_id_header, use_enrolled_image, timeout)
+    # authorises something for one user (use_enrolled_image: a captureless job;
+    # allow_new_enroll: replacing their enrolled selfie), so it must never reach
+    # another call's token. The API takes grants only from the token request
+    # and discards them on the job itself. Each needs user_id, and the API
+    # refuses a token with both.
+    def mint_token(op, form, user_id_header, grants, timeout)
       product = op.product
-      user_id = job_user_id(form, user_id_header) if product
-      if use_enrolled_image && user_id.nil?
-        raise Errors::ValidationError.new('user_id is required when use_enrolled_image is true')
+      # Only true grants: a truthy value such as "false" must never replace a selfie.
+      granted = grants.select { |_name, value| value == true }.keys
+      user_id = job_user_id(form, user_id_header) if product || granted.any?
+      raise Errors::ValidationError.new("#{granted.join(' and ')} cannot both be true") if granted.size > 1
+      if granted.any? && user_id.nil?
+        raise Errors::ValidationError.new("user_id is required when #{granted.first} is true")
       end
 
-      claims = { 'user_id' => user_id, 'product' => product,
-                 'use_enrolled_image' => (true if use_enrolled_image) }.compact
+      claims = { 'user_id' => user_id, 'product' => product }.compact
+      granted.each { |name| claims[name] = true }
       request_token(claims, timeout)
     end
 
@@ -169,8 +183,9 @@ module SmileID
       jwt
     end
 
-    # The API trims the User-ID header but not the token's user_id claim, so a
-    # padded id would mint a token for a different user than the job names.
+    # The API trims the legacy User-ID header but not the token's user_id
+    # claim, so a padded id would mint a token for a different user than the
+    # job names.
     def job_user_id(form, user_id_header)
       user_id = user_id_header.nil? ? form && form['user_id'] : user_id_header
       return nil if user_id.nil?
