@@ -15,7 +15,7 @@ RSpec.describe 'request routing' do
   end
 
   describe 'enhanced_kyc.verify (spec 6.1)' do
-    it 'sends the golden multipart shape with User-ID header and no Partner-ID header' do
+    it 'sends the golden multipart shape with user_id in the body and no User-ID or Partner-ID header' do
       captured = nil
       stub_request(:post, "#{TestHelpers::SANDBOX}/v3/enhanced_kyc")
         .to_return do |request|
@@ -29,7 +29,7 @@ RSpec.describe 'request routing' do
       )
 
       expect(captured.headers['Smileid-Token']).to eq(jwt)
-      expect(captured.headers['User-Id']).to eq('user_01h8x9y2z3a4b5c6d7e8f9g0h1')
+      expect(captured.headers['User-Id']).to be_nil
       expect(captured.headers['Smileid-Partner-Id']).to be_nil
       expect(captured.headers['Smileid-Source-Sdk']).to eq('ruby')
       expect(captured.headers['Smileid-Source-Sdk-Version']).to eq(SmileID::VERSION)
@@ -41,6 +41,7 @@ RSpec.describe 'request routing' do
       expect(body).to include("name=\"country\"\r\n\r\nNG\r\n")
       expect(body).to include("name=\"id_type\"\r\n\r\nNIN\r\n")
       expect(body).to include("name=\"id_number\"\r\n\r\n12345678901\r\n")
+      expect(body).to include("name=\"user_id\"\r\n\r\nuser_01h8x9y2z3a4b5c6d7e8f9g0h1\r\n")
       expect(body).to include("name=\"user_details\"\r\nContent-Type: application/json\r\n\r\n" \
                               '{"given_names":"John","last_name":"Doe","email":"john@example.com"}')
       expect(body).to include("name=\"consent\"\r\nContent-Type: application/json\r\n\r\n" \
@@ -306,7 +307,7 @@ RSpec.describe 'request routing' do
       expect(captured.method).to eq(:post)
       expect(captured.uri.path).to eq('/v3/enhanced_kyc/sync')
       expect(captured.headers['Smileid-Token']).to eq(jwt)
-      expect(captured.headers['User-Id']).to eq('user-1234')
+      expect(captured.headers['User-Id']).to be_nil
       expect(captured.headers['Smileid-Partner-Id']).to be_nil
       expect(captured.headers['Smileid-Source-Sdk']).to eq('ruby')
       expect(captured.headers['Content-Type']).to start_with('multipart/form-data; boundary=')
@@ -328,7 +329,7 @@ RSpec.describe 'request routing' do
                               '{"granted":true,"granted_at":"2026-03-06T12:00:00.000Z",' \
                               '"notice_language":"EN",' \
                               '"notice_privacy_policy_url":"https://example.com/privacy"}')
-      expect(body).not_to include('name="user_id"')
+      expect(body).to include("name=\"user_id\"\r\n\r\nuser-1234\r\n")
 
       expect(result).to be_a(SmileID::Generated::Models::EnhancedKycResult)
       expect(result.status).to eq('clear')
@@ -438,7 +439,7 @@ RSpec.describe 'request routing' do
   end
 
   describe 'documents.verify (spec 6.2)' do
-    it 'sends SmileID-Partner-ID, repeated liveness_images, and binary parts' do
+    it 'sends user_id in the body, no User-ID or Partner-ID header, and repeated and binary parts' do
       captured = nil
       stub_request(:post, "#{TestHelpers::SANDBOX}/v3/document_verification")
         .to_return do |request|
@@ -455,8 +456,10 @@ RSpec.describe 'request routing' do
         user_id: 'user_01h8x9y2z3a4b5c6d7e8f9g0h1', **entry_args
       )
 
-      expect(captured.headers['Smileid-Partner-Id']).to eq('1234')
+      expect(captured.headers['Smileid-Partner-Id']).to be_nil
+      expect(captured.headers['User-Id']).to be_nil
       body = captured.body.dup.force_encoding('UTF-8')
+      expect(body).to include("name=\"user_id\"\r\n\r\nuser_01h8x9y2z3a4b5c6d7e8f9g0h1\r\n")
       expect(body.scan('name="liveness_images"').length).to eq(6)
       expect(body).not_to include('liveness_images[')
       expect(body).to match(%r{name="selfie_image"; filename="selfie\.jpg"\r\nContent-Type: image/jpeg})
@@ -465,7 +468,7 @@ RSpec.describe 'request routing' do
   end
 
   describe 'documents.verify_enhanced (spec 6.3)' do
-    it 'requires id_type and sends the Partner-ID header' do
+    it 'sends id_type and user_id in the body, and no User-ID or Partner-ID header' do
       captured = nil
       stub_request(:post, "#{TestHelpers::SANDBOX}/v3/enhanced_document_verification")
         .to_return do |request|
@@ -476,16 +479,19 @@ RSpec.describe 'request routing' do
 
       client.documents.verify_enhanced(
         id_type: 'PASSPORT', selfie_image: 's', liveness_images: %w[a b c d e f],
-        document: 'd', country: 'NG', **entry_args
+        document: 'd', country: 'NG', user_id: 'user-42', **entry_args
       )
 
-      expect(captured.headers['Smileid-Partner-Id']).to eq('1234')
-      expect(captured.body.dup.force_encoding('UTF-8')).to include("name=\"id_type\"\r\n\r\nPASSPORT")
+      expect(captured.headers['Smileid-Partner-Id']).to be_nil
+      expect(captured.headers['User-Id']).to be_nil
+      body = captured.body.dup.force_encoding('UTF-8')
+      expect(body).to include("name=\"id_type\"\r\n\r\nPASSPORT")
+      expect(body).to include("name=\"user_id\"\r\n\r\nuser-42\r\n")
     end
   end
 
   describe 'documents.verify_residency' do
-    it 'posts the visa as a binary part, defaulting id_type to PASSPORT' do
+    it 'posts the visa as a binary part, defaulting id_type to PASSPORT, with user_id in the body' do
       captured = nil
       stub_request(:post, "#{TestHelpers::SANDBOX}/v3/residency_document_verification")
         .to_return do |request|
@@ -496,18 +502,20 @@ RSpec.describe 'request routing' do
 
       client.documents.verify_residency(
         selfie_image: 's', liveness_images: %w[a b c d e f],
-        document: 'd', visa: 'v', country: 'ZA', **entry_args
+        document: 'd', visa: 'v', country: 'ZA', user_id: 'user-42', **entry_args
       )
 
-      expect(captured.headers['Smileid-Partner-Id']).to eq('1234')
+      expect(captured.headers['Smileid-Partner-Id']).to be_nil
+      expect(captured.headers['User-Id']).to be_nil
       body = captured.body.dup.force_encoding('UTF-8')
+      expect(body).to include("name=\"user_id\"\r\n\r\nuser-42\r\n")
       expect(body).to match(%r{name="visa"; filename="visa\.jpg"\r\nContent-Type: image/jpeg})
       expect(body).to include("name=\"id_type\"\r\n\r\nPASSPORT")
     end
   end
 
   describe 'biometric_kyc.verify (spec 6.4)' do
-    it 'sends the Partner-ID header with id fields and images' do
+    it 'sends id fields, images and user_id in the body, and no User-ID or Partner-ID header' do
       captured = nil
       stub_request(:post, "#{TestHelpers::SANDBOX}/v3/biometric_kyc")
         .to_return do |request|
@@ -518,19 +526,30 @@ RSpec.describe 'request routing' do
 
       client.biometric_kyc.verify(
         selfie_image: 's', liveness_images: %w[a b c d e f],
-        country: 'NG', id_type: 'NIN', id_number: '12345678901', **entry_args
+        country: 'NG', id_type: 'NIN', id_number: '12345678901', user_id: 'user-42', **entry_args
       )
 
-      expect(captured.headers['Smileid-Partner-Id']).to eq('1234')
+      expect(captured.headers['Smileid-Partner-Id']).to be_nil
+      expect(captured.headers['User-Id']).to be_nil
       body = captured.body.dup.force_encoding('UTF-8')
       expect(body).to include("name=\"id_number\"\r\n\r\n12345678901")
+      expect(body).to include("name=\"user_id\"\r\n\r\nuser-42\r\n")
       expect(body.scan('name="liveness_images"').length).to eq(6)
     end
   end
 
   describe 'biometric.enroll (spec 6.5)' do
-    it 'sends no Partner-ID header and scalars as text parts' do
+    it 'sends user_id in the body and allow_new_enroll on the token, not the job' do
       captured = nil
+      token_stub = stub_request(:post, "#{TestHelpers::SANDBOX}/v3/token")
+                   .with do |request|
+                     body = request.body.to_s
+                     body.include?("name=\"user_id\"\r\n\r\nuser-1\r\n") &&
+                       body.include?("name=\"product\"\r\n\r\nsmart_selfie_registration\r\n") &&
+                       body.include?("name=\"allow_new_enroll\"\r\n\r\ntrue\r\n")
+                   end
+                   .to_return(status: 200, body: JSON.generate(token: jwt),
+                              headers: { 'Content-Type' => 'application/json' })
       stub_request(:post, "#{TestHelpers::SANDBOX}/v3/registration")
         .to_return do |request|
           captured = request
@@ -542,10 +561,13 @@ RSpec.describe 'request routing' do
         allow_new_enroll: true, user_id: 'user-1', **entry_args
       )
 
+      expect(token_stub).to have_been_requested
+      expect(captured.headers['Smileid-Token']).to eq(jwt)
       expect(captured.headers['Smileid-Partner-Id']).to be_nil
-      expect(captured.headers['User-Id']).to eq('user-1')
-      expect(captured.body.dup.force_encoding('UTF-8'))
-        .to include("name=\"allow_new_enroll\"\r\n\r\ntrue")
+      expect(captured.headers['User-Id']).to be_nil
+      body = captured.body.dup.force_encoding('UTF-8')
+      expect(body).to include("name=\"user_id\"\r\n\r\nuser-1\r\n")
+      expect(body).not_to include('allow_new_enroll')
     end
   end
 
@@ -586,6 +608,31 @@ RSpec.describe 'request routing' do
       expect(body).to match(/name="comparison_image"; filename="comparison\.jpg"/)
       expect(body).to include("name=\"user_id\"\r\n\r\nuser-42")
       expect(captured.headers['User-Id']).to be_nil
+    end
+
+    it 'sends allow_new_enroll on the token, not the job' do
+      captured = nil
+      token_stub = stub_request(:post, "#{TestHelpers::SANDBOX}/v3/token")
+                   .with do |request|
+                     body = request.body.to_s
+                     body.include?("name=\"product\"\r\n\r\nsmart_selfie_compare\r\n") &&
+                       body.include?("name=\"allow_new_enroll\"\r\n\r\ntrue\r\n")
+                   end
+                   .to_return(status: 200, body: JSON.generate(token: jwt),
+                              headers: { 'Content-Type' => 'application/json' })
+      stub_request(:post, "#{TestHelpers::SANDBOX}/v3/compare")
+        .to_return do |request|
+          captured = request
+          { status: 202, body: accepted_body, headers: { 'Content-Type' => 'application/json' } }
+        end
+
+      client.biometric.compare(
+        selfie_image: 's', comparison_image: 'c', comparison_image_type: 'ID_PHOTO',
+        allow_new_enroll: true, user_id: 'user-42', **entry_args
+      )
+
+      expect(token_stub).to have_been_requested
+      expect(captured.body.dup.force_encoding('UTF-8')).not_to include('allow_new_enroll')
     end
   end
 
@@ -686,6 +733,23 @@ RSpec.describe 'request routing' do
       expect(stub).to have_been_requested
       expect(response.last_known_status).to eq('online')
       expect(response.last_hour_success_rate).to eq('95%')
+    end
+
+    it 'sends the sandbox-only sandbox_status query parameter when given' do
+      stub = stub_request(:get, "#{TestHelpers::SANDBOX}/v3/services/id_status")
+             .with(query: { 'country' => 'NG', 'id_type' => 'BVN', 'sandbox_status' => 'offline' },
+                   headers: { 'SmileID-Token' => jwt })
+             .to_return(status: 200,
+                        body: JSON.generate(last_checked: '2026-04-14T12:30:00.000Z',
+                                            last_check_status: 'failure',
+                                            last_hour_success_rate: '0%',
+                                            last_known_status: 'offline',
+                                            last_check_success_rate: '0%'),
+                        headers: { 'Content-Type' => 'application/json' })
+
+      response = client.services.id_status(country: 'NG', id_type: 'BVN', sandbox_status: 'offline')
+      expect(stub).to have_been_requested
+      expect(response.last_known_status).to eq('offline')
     end
 
     it 'sends the golden multipart shape for reset_id_number_rate_limit with an unbound token' do
@@ -790,7 +854,7 @@ RSpec.describe 'request routing' do
 
       expect(token_stub).to have_been_requested
       expect(captured.headers['Smileid-Token']).to eq(jwt)
-      expect(captured.headers['User-Id']).to eq('user-1234')
+      expect(captured.headers['User-Id']).to be_nil
       expect(captured.headers['Smileid-Partner-Id']).to be_nil
       expect(captured.headers['Content-Type']).to start_with('multipart/form-data; boundary=')
       body = captured.body.dup.force_encoding('UTF-8')
@@ -978,7 +1042,8 @@ RSpec.describe 'request routing' do
       body = captured.body.dup.force_encoding('UTF-8')
       expect(body).not_to include('name="full_name"')
       expect(body).to include("name=\"search_existing_user\"\r\n\r\ntrue\r\n")
-      expect(captured.headers['User-Id']).to eq('user-1234')
+      expect(body).to include("name=\"user_id\"\r\n\r\nuser-1234\r\n")
+      expect(captured.headers['User-Id']).to be_nil
     end
   end
 
