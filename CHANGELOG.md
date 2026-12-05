@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `use_enrolled_image:` on `documents.verify`, `documents.verify_enhanced` and `documents.verify_residency`. With `use_enrolled_image: true` the document is compared against the enrolled selfie of `user_id`, which is then required. The grant is bound into the job's token, `selfie_image` is not sent because the API ignores it, and `liveness_images` may be left out or sent to be checked against the enrolled selfie.
+
+### Changed
+
+- `documents.verify`, `documents.verify_enhanced` and `documents.verify_residency` no longer require `selfie_image` and `liveness_images`, which the spec marks optional. The API still requires them unless the job's token grants `use_enrolled_image`, and it rejects a job that is missing them.
+- `smile_links.update` (`PUT /v3/smile_links/{refId}`) is retried on connection errors and on 408, 429 and 5xx, like a read. The update sends no emails or webhooks and charges nothing, so a repeat is safe.
+- `aml.submit_sync` is retried in the same way when it is given an `idempotency_key:`, because the server answers a repeated key with the original result. Without a key it is still never retried.
+- `aml.submit_sync` checks `idempotency_key:` before sending: a key that is not 16 to 128 characters of `A-Z a-z 0-9 - _` raises `ValidationError`, as in the other SDKs.
+- Any 2xx response is a success. Before, only the exact status the spec lists for each operation was, and the token request accepted only 200. The status endpoint's 404 still returns a `not_found` status. `Operation#success_statuses` now lists only the non-2xx statuses an operation returns instead of raising, and is empty for operations with none.
+
 ## [13.4.0] - 2026-12-02
 
 ### Added

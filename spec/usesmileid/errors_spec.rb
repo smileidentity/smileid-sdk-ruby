@@ -120,6 +120,36 @@ RSpec.describe SmileID::Errors do
     end
   end
 
+  describe 'success statuses' do
+    it 'accepts any 2xx, not only the status the spec lists for the operation' do
+      stub_request(:post, "#{TestHelpers::SANDBOX}/v3/token")
+        .to_return(status: 201, body: JSON.generate(token: make_jwt),
+                   headers: { 'Content-Type' => 'application/json' })
+      stub_request(:post, "#{TestHelpers::SANDBOX}/v3/enhanced_kyc")
+        .to_return(status: 200, body: accepted_body, headers: { 'Content-Type' => 'application/json' })
+
+      result = client.enhanced_kyc.verify(country: 'NG', id_type: 'NIN', id_number: '1',
+                                          user_details: valid_user_details, consent: valid_consent)
+      expect(result.job_id).to eq('job_01h8x9y2z3a4b5c6d7e8f9g0h1')
+    end
+
+    it 'raises on a non-2xx status the operation does not list' do
+      stub_request(:get, "#{TestHelpers::SANDBOX}/v3/services/bank_codes")
+        .to_return(status: 404, body: JSON.generate(error: 'not found', code: '404'),
+                   headers: { 'Content-Type' => 'application/json' })
+
+      expect { client.services.bank_codes }.to raise_error(SmileID::Errors::NotFoundError)
+    end
+
+    it 'raises on a non-2xx token response' do
+      stub_request(:post, "#{TestHelpers::SANDBOX}/v3/token")
+        .to_return(status: 302, body: '', headers: { 'Location' => 'https://example.com' })
+
+      expect { client.verifications.retrieve('job_1') }
+        .to raise_error(SmileID::Errors::SmileIDError) { |error| expect(error.status_code).to eq(302) }
+    end
+  end
+
   describe 'UnexpectedResponseError on malformed 2xx bodies (fleet standard)' do
     it 'raises when a 2xx success body is not a JSON object' do
       stub_token

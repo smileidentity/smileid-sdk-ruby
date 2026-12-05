@@ -464,6 +464,113 @@ RSpec.describe 'request routing' do
     end
   end
 
+  # The spec makes the selfie and liveness images optional on all three
+  # document operations: the API needs them unless the token grants
+  # use_enrolled_image, and decides that itself.
+  describe 'documents without selfie or liveness images' do
+    {
+      verify: ['/v3/document_verification', {}],
+      verify_enhanced: ['/v3/enhanced_document_verification', { id_type: 'PASSPORT' }],
+      verify_residency: ['/v3/residency_document_verification', { visa: 'v' }]
+    }.each do |method, (path, extra)|
+      it "sends documents.#{method} without them" do
+        captured = nil
+        stub_request(:post, "#{TestHelpers::SANDBOX}#{path}")
+          .to_return do |request|
+            captured = request
+            { status: 202, body: accepted_body(status: 'accepted'),
+              headers: { 'Content-Type' => 'application/json' } }
+          end
+
+        result = client.documents.public_send(method, document: 'd', country: 'NG', **extra, **entry_args)
+
+        body = captured.body.dup.force_encoding('UTF-8')
+        expect(body).to match(/name="document"; filename="document\.jpg"/)
+        expect(body).not_to include('name="selfie_image"')
+        expect(body).not_to include('name="liveness_images"')
+        expect(result.job_id).to eq('job_01h8x9y2z3a4b5c6d7e8f9g0h1')
+      end
+    end
+  end
+
+  # With the grant the API compares the document against the enrolled
+  # selfie and ignores a selfie_image, so the SDK does not send one. Liveness
+  # images are still sent when given, to be checked against that selfie.
+  describe 'documents with use_enrolled_image' do
+    {
+      verify: ['document_verification', {}],
+      verify_enhanced: ['enhanced_document_verification', { id_type: 'PASSPORT' }],
+      verify_residency: ['residency_document_verification', { visa: 'v' }]
+    }.each do |method, (product, extra)|
+      it "binds the grant into the documents.#{method} token and sends no selfie_image" do
+        claims = []
+        stub_request(:post, "#{TestHelpers::SANDBOX}/v3/token").to_return do |request|
+          claims << request.body.to_s.dup.force_encoding('UTF-8')
+                           .scan(/name="([^"]+)"\r\n\r\n([^\r]*)\r\n/).to_h
+          { status: 200, body: JSON.generate(token: jwt),
+            headers: { 'Content-Type' => 'application/json' } }
+        end
+        captured = nil
+        stub_request(:post, "#{TestHelpers::SANDBOX}/v3/#{product}").to_return do |request|
+          captured = request
+          { status: 202, body: accepted_body, headers: { 'Content-Type' => 'application/json' } }
+        end
+
+        client.documents.public_send(method, use_enrolled_image: true, user_id: 'user-1',
+                                             selfie_image: 'selfie-bytes', liveness_images: %w[l1 l2],
+                                             document: 'd', country: 'NG', **extra, **entry_args)
+
+        expect(claims).to eq([{ 'user_id' => 'user-1', 'product' => product,
+                                'use_enrolled_image' => 'true' }])
+        expect(captured.headers['User-Id']).to eq('user-1')
+        expect(captured.headers['Smileid-Token']).to eq(jwt)
+        body = captured.body.dup.force_encoding('UTF-8')
+        expect(body).not_to include('name="selfie_image"')
+        expect(body).not_to include('use_enrolled_image')
+        expect(body.scan('name="liveness_images"').length).to eq(2)
+        expect(body).to match(/name="document"; filename="document\.jpg"/)
+      end
+
+      it "requires user_id for the documents.#{method} grant before sending" do
+        [nil, '', '  '].each do |user_id|
+          expect do
+            client.documents.public_send(method, use_enrolled_image: true, user_id: user_id,
+                                                 document: 'd', country: 'NG', **extra, **entry_args)
+          end.to raise_error(SmileID::Errors::ValidationError, /user_id is required when use_enrolled_image/)
+        end
+        expect(WebMock).not_to have_requested(:any, //)
+      end
+
+      it "rejects a non-boolean use_enrolled_image on documents.#{method} before sending" do
+        ['true', 1, nil].each do |value|
+          expect do
+            client.documents.public_send(method, use_enrolled_image: value, user_id: 'user-1',
+                                                 document: 'd', country: 'NG', **extra, **entry_args)
+          end.to raise_error(SmileID::Errors::ValidationError, /use_enrolled_image must be true or false/)
+        end
+        expect(WebMock).not_to have_requested(:any, //)
+      end
+    end
+
+    it 'sends the selfie_image and no grant without use_enrolled_image' do
+      claims = []
+      stub_request(:post, "#{TestHelpers::SANDBOX}/v3/token").to_return do |request|
+        claims << request.body.to_s.dup.force_encoding('UTF-8')
+                         .scan(/name="([^"]+)"\r\n\r\n([^\r]*)\r\n/).to_h
+        { status: 200, body: JSON.generate(token: jwt), headers: { 'Content-Type' => 'application/json' } }
+      end
+      stub = stub_request(:post, "#{TestHelpers::SANDBOX}/v3/document_verification")
+             .with { |request| request.body.to_s.include?('name="selfie_image"') }
+             .to_return(status: 202, body: accepted_body, headers: { 'Content-Type' => 'application/json' })
+
+      client.documents.verify(user_id: 'user-1', selfie_image: 's', liveness_images: %w[l1],
+                              document: 'd', country: 'NG', **entry_args)
+
+      expect(claims).to eq([{ 'user_id' => 'user-1', 'product' => 'document_verification' }])
+      expect(stub).to have_been_requested.once
+    end
+  end
+
   describe 'documents.verify_enhanced (spec 6.3)' do
     it 'requires id_type and sends the Partner-ID header' do
       captured = nil
@@ -928,6 +1035,26 @@ RSpec.describe 'request routing' do
     it 'rejects a non-https callback URL before sending' do
       expect { client.aml.submit_sync(**aml_args, callback_url: 'http://example.com/cb') }
         .to raise_error(SmileID::Errors::ValidationError)
+    end
+
+    ['a' * 16, "#{'A-z_0' * 25}xyz", 'onboarding-8f14e45fceea167a'].each do |key|
+      it "sends the #{key.length}-character idempotency key #{key[0, 12]}..." do
+        stub = stub_request(:post, "#{TestHelpers::SANDBOX}/v3/aml/sync")
+               .with(headers: { 'SmileID-Idempotency-Key' => key })
+               .to_return(status: 200, body: result_body, headers: { 'Content-Type' => 'application/json' })
+
+        client.aml.submit_sync(**aml_args, idempotency_key: key)
+        expect(stub).to have_been_requested.once
+      end
+    end
+
+    ['a' * 15, 'a' * 129, 'onboarding 8f14e45fceea167a', 'onboarding.8f14e45fceea167a', ''].each do |key|
+      it "rejects the idempotency key #{key[0, 30].inspect} (#{key.length} characters) before sending" do
+        expect { client.aml.submit_sync(**aml_args, idempotency_key: key) }
+          .to raise_error(SmileID::Errors::ValidationError,
+                          'idempotency_key must be 16 to 128 characters of A-Z, a-z, 0-9, - and _')
+        expect(WebMock).not_to have_requested(:any, //)
+      end
     end
   end
 
