@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `JobStatus#created_at`, from the `created_at` field that `GET /v3/status/{job_id}` always returns: when the API generated the status response.
+- `services.id_status` takes an optional `sandbox_status:` query parameter, for sandbox only. It fakes the provider's state: `online` (the default), `interruption`, `offline` or `no_data` (a 400 no-data error). Production ignores it but still rejects a value not on that list.
+
+### Changed
+
+- `user_id` is sent in the request body instead of the legacy `User-ID` header on `enhanced_kyc.verify`, `enhanced_kyc.verify_sync`, `documents.verify`, `documents.verify_enhanced`, `documents.verify_residency`, `biometric_kyc.verify` and `biometric.enroll`. `aml.submit`, `aml.submit_sync` and `aml_monitoring.submit` already sent it in the body and no longer send the header as well. The token still carries the same `user_id`. Method signatures are unchanged.
+- `documents.verify`, `documents.verify_enhanced`, `documents.verify_residency` and `biometric_kyc.verify` no longer send the `SmileID-Partner-ID` header. The API ignored it there, because the token names the partner. The token request still sends it.
+- `allow_new_enroll: true` on `biometric.enroll` and `biometric.compare` now takes effect: a passing job replaces the enrolled user's selfie. Until now the SDK sent it in the job body, where the API discards it, so check any call that passes it before you upgrade. It is a token grant, so the SDK now sends it on the `POST /v3/token` request, as it does `use_enrolled_image`. It needs `user_id`, which the SDK binds into the same token, and raises `ValidationError` before any request without one or for a value other than `true`, `false` or `nil`. A token request with both `allow_new_enroll` and `use_enrolled_image` raises `ValidationError` too.
+
 ## [13.4.0] - 2026-12-02
 
 ### Added
