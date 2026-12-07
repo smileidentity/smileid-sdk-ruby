@@ -10,7 +10,7 @@ module SmileID
         :http_method,     # :get / :post / :put
         :path,            # path template, e.g. "/v3/status/{job_id}"
         :authenticated,   # attach SmileID-Token?
-        :partner_id_header, # attach SmileID-Partner-ID?
+        :partner_id_header, # attach SmileID-Partner-ID? The token names the partner, so no v3 operation does
         :body_kind,       # :multipart / :json / nil
         :idempotent,      # safe to auto-retry? (GETs, token and update_smile_link)
         :success_statuses, # non-2xx statuses also returned, not raised (empty for none); any 2xx is success
@@ -45,25 +45,25 @@ module SmileID
         ),
         document_verification: Operation.new(
           http_method: :post, path: '/v3/document_verification', authenticated: true,
-          partner_id_header: true, body_kind: :multipart, idempotent: false,
+          partner_id_header: false, body_kind: :multipart, idempotent: false,
           success_statuses: [],
           product: 'document_verification'
         ),
         enhanced_document_verification: Operation.new(
           http_method: :post, path: '/v3/enhanced_document_verification', authenticated: true,
-          partner_id_header: true, body_kind: :multipart, idempotent: false,
+          partner_id_header: false, body_kind: :multipart, idempotent: false,
           success_statuses: [],
           product: 'enhanced_document_verification'
         ),
         residency_document_verification: Operation.new(
           http_method: :post, path: '/v3/residency_document_verification', authenticated: true,
-          partner_id_header: true, body_kind: :multipart, idempotent: false,
+          partner_id_header: false, body_kind: :multipart, idempotent: false,
           success_statuses: [],
           product: 'residency_document_verification'
         ),
         biometric_kyc: Operation.new(
           http_method: :post, path: '/v3/biometric_kyc', authenticated: true,
-          partner_id_header: true, body_kind: :multipart, idempotent: false,
+          partner_id_header: false, body_kind: :multipart, idempotent: false,
           success_statuses: [],
           product: 'biometric_kyc'
         ),

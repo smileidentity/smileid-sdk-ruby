@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `use_enrolled_image:` on `documents.verify`, `documents.verify_enhanced` and `documents.verify_residency`. With `use_enrolled_image: true` the document is compared against the enrolled selfie of `user_id`, which is then required. The grant is bound into the job's token, `selfie_image` is not sent because the API ignores it, and `liveness_images` may be left out or sent to be checked against the enrolled selfie.
+- `JobStatus#created_at`, from the `created_at` field that `GET /v3/status/{job_id}` always returns: when the API generated the status response.
+- `services.id_status` takes an optional `sandbox_status:` query parameter, for sandbox only. It fakes the provider's state: `online` (the default), `interruption`, `offline` or `no_data` (a 400 no-data error). Production ignores it but still rejects a value not on that list.
 
 ### Changed
 
@@ -18,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `aml.submit_sync` is retried in the same way when it is given an `idempotency_key:`, because the server answers a repeated key with the original result. Without a key it is still never retried.
 - `aml.submit_sync` checks `idempotency_key:` before sending: a key that is not 16 to 128 characters of `A-Z a-z 0-9 - _` raises `ValidationError`, as in the other SDKs.
 - Any 2xx response is a success. Before, only the exact status the spec lists for each operation was, and the token request accepted only 200. The status endpoint's 404 still returns a `not_found` status. `Operation#success_statuses` now lists only the non-2xx statuses an operation returns instead of raising, and is empty for operations with none.
+- `user_id` is sent in the request body instead of the legacy `User-ID` header on `enhanced_kyc.verify`, `enhanced_kyc.verify_sync`, `documents.verify`, `documents.verify_enhanced`, `documents.verify_residency`, `biometric_kyc.verify` and `biometric.enroll`. `aml.submit`, `aml.submit_sync` and `aml_monitoring.submit` already sent it in the body and no longer send the header as well. The token still carries the same `user_id`. Method signatures are unchanged.
+- `documents.verify`, `documents.verify_enhanced`, `documents.verify_residency` and `biometric_kyc.verify` no longer send the `SmileID-Partner-ID` header. The API ignored it there, because the token names the partner. The token request still sends it.
+- `allow_new_enroll: true` on `biometric.enroll` and `biometric.compare` now takes effect: a passing job replaces the enrolled user's selfie. Until now the SDK sent it in the job body, where the API discards it, so check any call that passes it before you upgrade. It is a token grant, so the SDK now sends it on the `POST /v3/token` request, as it does `use_enrolled_image`. It needs `user_id`, which the SDK binds into the same token, and raises `ValidationError` before any request without one or for a value other than `true`, `false` or `nil`. A token request with both `allow_new_enroll` and `use_enrolled_image` raises `ValidationError` too.
 
 ## [13.4.0] - 2026-12-02
 

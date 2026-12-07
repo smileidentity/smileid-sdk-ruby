@@ -41,15 +41,17 @@ module SmileID
       # Response from GET /v3/status (spec section 5.2, 6.8). `status` is
       # `processing` while the job runs, `not_found` for a job the API does not
       # know, and otherwise the terminal decision itself: `clear`, `block`,
-      # `attention` or `error`. `message` carries no sub-state.
+      # `attention` or `error`. `message` carries no sub-state. `created_at` is
+      # when the API generated this status response, as an ISO 8601 string.
       class JobStatus
-        attr_reader :status, :job_id, :user_id, :message, :raw
+        attr_reader :status, :job_id, :user_id, :message, :created_at, :raw
 
-        def initialize(status:, job_id: nil, user_id: nil, message: nil, raw: nil)
+        def initialize(status:, job_id: nil, user_id: nil, message: nil, created_at: nil, raw: nil)
           @status = status
           @job_id = job_id
           @user_id = user_id
           @message = message
+          @created_at = created_at
           @raw = raw
         end
 
@@ -75,6 +77,7 @@ module SmileID
             job_id: hash['job_id'],
             user_id: hash['user_id'],
             message: hash['message'],
+            created_at: hash['created_at'],
             raw: hash
           )
         end

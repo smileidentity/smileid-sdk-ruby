@@ -417,9 +417,100 @@ RSpec.describe 'token lifecycle' do
 
   it 'refuses a grant without a user at the transport' do
     expect do
-      client.send(:mint_token, SmileID::Generated::Operations.fetch(:biometric_kyc), {}, nil, true, nil)
+      client.send(:mint_token, SmileID::Generated::Operations.fetch(:biometric_kyc), {}, nil,
+                  { 'use_enrolled_image' => true }, nil)
     end.to raise_error(SmileID::Errors::ValidationError, /user_id is required when use_enrolled_image/)
     expect(WebMock).not_to have_requested(:any, //)
+  end
+
+  describe 'allow_new_enroll' do
+    {
+      'smart_selfie_registration' => [
+        'registration', -> { client.biometric.enroll(**selfie, **person, allow_new_enroll: true) }
+      ],
+      'smart_selfie_compare' => [
+        'compare', -> { client.biometric.compare(**compare_args, **person, allow_new_enroll: true) }
+      ]
+    }.each do |product, (path, call)|
+      it "binds the grant into the #{product} token and keeps it out of the body" do
+        _, claims = capture_token_claims
+        stub_accepted(path)
+
+        instance_exec(&call)
+
+        expect(claims).to eq([{ 'user_id' => 'user-1', 'product' => product, 'allow_new_enroll' => 'true' }])
+        expect(WebMock).to(have_requested(:post, "#{TestHelpers::SANDBOX}/v3/#{path}").with do |req|
+          !req.body.to_s.include?('allow_new_enroll')
+        end)
+      end
+    end
+
+    it 'sends no grant when allow_new_enroll is false' do
+      _, claims = capture_token_claims
+      stub_accepted('registration')
+
+      client.biometric.enroll(**selfie, **person, allow_new_enroll: false)
+
+      expect(claims).to eq([{ 'user_id' => 'user-1', 'product' => 'smart_selfie_registration' }])
+    end
+
+    it 'requires user_id before any request' do
+      expect do
+        client.biometric.enroll(**selfie, **person.except(:user_id), allow_new_enroll: true)
+      end.to raise_error(SmileID::Errors::ValidationError,
+                         /user_id is required when allow_new_enroll is true/)
+      expect(WebMock).not_to have_requested(:any, //)
+    end
+
+    ['true', 1].each do |value|
+      it "rejects the non-boolean allow_new_enroll #{value.inspect}" do
+        expect do
+          client.biometric.compare(**compare_args, **person, allow_new_enroll: value)
+        end.to raise_error(SmileID::Errors::ValidationError, /allow_new_enroll must be true or false/)
+        expect(WebMock).not_to have_requested(:any, //)
+      end
+    end
+
+    it 'grants nothing at the transport for a truthy non-true value' do
+      _, claims = capture_token_claims
+      stub_accepted('registration')
+
+      client.call(:registration, form: { 'user_id' => 'user-1' }, allow_new_enroll: 'false')
+
+      expect(claims).to eq([{ 'user_id' => 'user-1', 'product' => 'smart_selfie_registration' }])
+    end
+
+    it 'reads user_id for a grant on an operation with no product' do
+      _, claims = capture_token_claims
+      stub_request(:post, "#{TestHelpers::SANDBOX}/v3/replay/#{job_id}")
+        .to_return(status: 202, body: accepted_body, headers: json_headers)
+
+      client.call(:replay, path_params: { 'job_id' => job_id }, form: { 'user_id' => 'user-1' },
+                           allow_new_enroll: true)
+
+      expect(claims).to eq([{ 'user_id' => 'user-1', 'allow_new_enroll' => 'true' }])
+    end
+
+    it 'refuses use_enrolled_image together with allow_new_enroll at the transport' do
+      expect do
+        client.call(:biometric_kyc, form: { 'user_id' => 'user-1' },
+                                    use_enrolled_image: true, allow_new_enroll: true)
+      end.to raise_error(SmileID::Errors::ValidationError,
+                         /use_enrolled_image and allow_new_enroll cannot both be true/)
+      expect(WebMock).not_to have_requested(:any, //)
+    end
+  end
+
+  it 'still sends the legacy User-ID header to a direct caller that asks for it' do
+    _, claims = capture_token_claims
+    stub = stub_request(:post, "#{TestHelpers::SANDBOX}/v3/enhanced_kyc")
+           .with(headers: { 'User-ID' => 'user-1' })
+           .to_return(status: 202, body: accepted_body, headers: json_headers)
+
+    client.call(:enhanced_kyc, form: { 'country' => 'NG' }, user_id_header: 'user-1')
+
+    expect(stub).to have_been_requested
+    expect(claims).to eq([{ 'user_id' => 'user-1', 'product' => 'enhanced_kyc' }])
   end
 
   ['true', 'false', 1, nil].each do |value|

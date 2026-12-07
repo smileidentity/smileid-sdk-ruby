@@ -62,9 +62,9 @@ module SmileID
           country: country, id_type: id_type, id_number: id_number,
           user_details: user_details, consent: consent,
           callback_url: resolve_callback(callback_url), bank_code: bank_code,
-          operator: operator, partner_params: partner_params, metadata: metadata
+          operator: operator, partner_params: partner_params, metadata: metadata, user_id: user_id
         )
-        accepted(@client.call(:enhanced_kyc, form: form, user_id_header: user_id, timeout: timeout))
+        accepted(@client.call(:enhanced_kyc, form: form, timeout: timeout))
       end
 
       # Runs the same verification and returns the result in the response.
@@ -84,20 +84,21 @@ module SmileID
           country: country, id_type: id_type, id_number: id_number,
           user_details: user_details, consent: consent, callback_url: callback_url,
           bank_code: bank_code, operator: operator, partner_params: partner_params,
-          metadata: metadata
+          metadata: metadata, user_id: user_id
         )
-        response = @client.call(:enhanced_kyc_sync, form: form, user_id_header: user_id, timeout: timeout)
+        response = @client.call(:enhanced_kyc_sync, form: form, timeout: timeout)
         Generated::Models::EnhancedKycResult.from(response.json, response.headers)
       end
 
       private
 
       def enhanced_kyc_form(country:, id_type:, id_number:, user_details:, consent:, callback_url:,
-                            bank_code:, operator:, partner_params:, metadata:)
+                            bank_code:, operator:, partner_params:, metadata:, user_id:)
         {
           'country' => country,
           'id_type' => id_type,
           'id_number' => id_number,
+          'user_id' => user_id,
           'user_details' => coerce_user_details(user_details),
           'consent' => coerce_consent(consent),
           'callback_url' => callback_url,
@@ -185,9 +186,9 @@ module SmileID
           selfie_image: selfie_image, liveness_images: liveness_images, document: document,
           document_back: document_back, consent: consent, country: country, id_type: id_type,
           user_details: user_details, callback_url: callback_url, use_enrolled_image: use_enrolled_image,
-          partner_params: partner_params, metadata: metadata
+          partner_params: partner_params, metadata: metadata, user_id: user_id
         )
-        submit(:document_verification, form, user_id, use_enrolled_image, timeout)
+        submit(:document_verification, form, use_enrolled_image, timeout)
       end
 
       # id_type is REQUIRED for enhanced document verification (spec section 6.3).
@@ -204,9 +205,9 @@ module SmileID
           selfie_image: selfie_image, liveness_images: liveness_images, document: document,
           document_back: document_back, consent: consent, country: country, id_type: id_type,
           user_details: user_details, callback_url: callback_url, use_enrolled_image: use_enrolled_image,
-          partner_params: partner_params, metadata: metadata
+          partner_params: partner_params, metadata: metadata, user_id: user_id
         )
-        submit(:enhanced_document_verification, form, user_id, use_enrolled_image, timeout)
+        submit(:enhanced_document_verification, form, use_enrolled_image, timeout)
       end
 
       # POST /v3/residency_document_verification. The document is a passport
@@ -228,24 +229,24 @@ module SmileID
           selfie_image: selfie_image, liveness_images: liveness_images, document: document,
           document_back: document_back, consent: consent, country: country, id_type: id_type,
           user_details: user_details, callback_url: callback_url, use_enrolled_image: use_enrolled_image,
-          partner_params: partner_params, metadata: metadata
+          partner_params: partner_params, metadata: metadata, user_id: user_id
         ).merge('visa' => visa)
-        submit(:residency_document_verification, form, user_id, use_enrolled_image, timeout)
+        submit(:residency_document_verification, form, use_enrolled_image, timeout)
       end
 
       private
 
-      def submit(op_key, form, user_id, use_enrolled_image, timeout)
-        accepted(@client.call(op_key, form: form, user_id_header: user_id, timeout: timeout,
-                                      use_enrolled_image: use_enrolled_image))
+      def submit(op_key, form, use_enrolled_image, timeout)
+        accepted(@client.call(op_key, form: form, timeout: timeout, use_enrolled_image: use_enrolled_image))
       end
 
       def document_form(selfie_image:, liveness_images:, document:, document_back:, consent:,
                         country:, id_type:, user_details:, callback_url:, use_enrolled_image:,
-                        partner_params:, metadata:)
+                        partner_params:, metadata:, user_id:)
         {
           'country' => country,
           'id_type' => id_type,
+          'user_id' => user_id,
           'selfie_image' => (selfie_image unless use_enrolled_image),
           'liveness_images' => liveness_images,
           'document' => document,
@@ -263,7 +264,7 @@ module SmileID
     class BiometricKyc < Base
       # With use_enrolled_image: true the job verifies against user_id's enrolled
       # selfie, so the images may be omitted. The grant is bound into this job's
-      # token, never sent in the body.
+      # token, never sent in the body. user_id goes in the body.
       def verify(consent:, country:, id_type:, id_number:, user_details:,
                  selfie_image: nil, liveness_images: nil, use_enrolled_image: false,
                  callback_url: nil, sandbox_result: nil,
@@ -277,6 +278,7 @@ module SmileID
           'country' => country,
           'id_type' => id_type,
           'id_number' => id_number,
+          'user_id' => user_id,
           'selfie_image' => selfie_image,
           'liveness_images' => liveness_images,
           'user_details' => coerce_user_details(user_details),
@@ -286,28 +288,33 @@ module SmileID
           'partner_params' => partner_params,
           'metadata' => metadata
         }.compact
-        accepted(@client.call(:biometric_kyc, form: form, user_id_header: user_id, timeout: timeout,
+        accepted(@client.call(:biometric_kyc, form: form, timeout: timeout,
                                               use_enrolled_image: use_enrolled_image))
       end
     end
 
     # POST /v3/registration, /v3/authentication, /v3/compare
     class Biometric < Base
+      # user_id goes in the body. allow_new_enroll: true lets a passing job
+      # replace an enrolled user's selfie; it needs user_id and is bound into
+      # this job's token, never sent in the body.
       def enroll(selfie_image:, liveness_images:, consent:, user_details:,
                  allow_new_enroll: nil, callback_url: nil, sandbox_result: nil,
                  partner_params: nil, metadata: nil, user_id: nil, timeout: nil)
+        validate_allow_new_enroll!(allow_new_enroll, user_id)
         form = {
           'selfie_image' => selfie_image,
           'liveness_images' => liveness_images,
+          'user_id' => user_id,
           'user_details' => coerce_user_details(user_details),
           'consent' => coerce_consent(consent),
-          'allow_new_enroll' => allow_new_enroll,
           'callback_url' => resolve_callback(callback_url),
           'sandbox_result' => sandbox_result,
           'partner_params' => partner_params,
           'metadata' => metadata
         }.compact
-        accepted(@client.call(:registration, form: form, user_id_header: user_id, timeout: timeout))
+        accepted(@client.call(:registration, form: form, timeout: timeout,
+                                             allow_new_enroll: allow_new_enroll))
       end
 
       # user_id goes in the BODY here (required), not the User-ID header.
@@ -329,10 +336,12 @@ module SmileID
         accepted(@client.call(:authentication, form: form, timeout: timeout))
       end
 
-      # user_id is optional here, and goes in the BODY when present.
+      # user_id is optional here, and goes in the BODY when present. As with
+      # enroll, allow_new_enroll is bound into the token and needs user_id.
       def compare(selfie_image:, comparison_image:, comparison_image_type:, consent:, user_details:,
                   liveness_images: nil, allow_new_enroll: nil, user_id: nil, callback_url: nil,
                   sandbox_result: nil, partner_params: nil, metadata: nil, timeout: nil)
+        validate_allow_new_enroll!(allow_new_enroll, user_id)
         form = {
           'selfie_image' => selfie_image,
           'comparison_image' => comparison_image,
@@ -340,14 +349,26 @@ module SmileID
           'liveness_images' => liveness_images,
           'user_details' => coerce_user_details(user_details),
           'consent' => coerce_consent(consent),
-          'allow_new_enroll' => allow_new_enroll,
           'user_id' => user_id,
           'callback_url' => resolve_callback(callback_url),
           'sandbox_result' => sandbox_result,
           'partner_params' => partner_params,
           'metadata' => metadata
         }.compact
-        accepted(@client.call(:compare, form: form, timeout: timeout))
+        accepted(@client.call(:compare, form: form, timeout: timeout,
+                                        allow_new_enroll: allow_new_enroll))
+      end
+
+      private
+
+      # Checked before the images are read into the request body.
+      def validate_allow_new_enroll!(allow_new_enroll, user_id)
+        unless [nil, true, false].include?(allow_new_enroll)
+          raise Errors::ValidationError.new('allow_new_enroll must be true or false')
+        end
+        return unless allow_new_enroll && user_id.to_s.strip.empty?
+
+        raise Errors::ValidationError.new('user_id is required when allow_new_enroll is true')
       end
     end
 
@@ -500,7 +521,7 @@ module SmileID
           callback_url: resolve_callback(callback_url), partner_params: partner_params,
           metadata: metadata, user_id: user_id
         )
-        accepted(@client.call(:one_time_aml, form: form, user_id_header: user_id, timeout: timeout))
+        accepted(@client.call(:one_time_aml, form: form, timeout: timeout))
       end
 
       # Runs the same screening and returns the terminal result in the response.
@@ -531,8 +552,8 @@ module SmileID
           metadata: metadata, user_id: user_id
         )
         extra_headers = idempotency_key ? { 'SmileID-Idempotency-Key' => idempotency_key } : nil
-        response = @client.call(:one_time_aml_sync, form: form, user_id_header: user_id,
-                                                    timeout: timeout, extra_headers: extra_headers)
+        response = @client.call(:one_time_aml_sync, form: form, timeout: timeout,
+                                                    extra_headers: extra_headers)
         Generated::Models::OneTimeAmlResult.from(response.json, response.headers)
       end
 
@@ -585,7 +606,7 @@ module SmileID
           'partner_params' => partner_params,
           'metadata' => metadata
         }.compact
-        accepted(@client.call(:aml_monitoring, form: form, user_id_header: user_id, timeout: timeout))
+        accepted(@client.call(:aml_monitoring, form: form, timeout: timeout))
       end
 
       def news(job_id, reference, news_category:, page: nil, limit: nil, timeout: nil)
@@ -710,8 +731,11 @@ module SmileID
         Generated::Models::SupportedDocumentsResponse.from(response.json)
       end
 
-      def id_status(country:, id_type:, timeout: nil)
-        query = { 'country' => country, 'id_type' => id_type }
+      # sandbox_status is sandbox only: it fakes the provider's availability
+      # (online, interruption, offline or no_data; the API defaults to online).
+      # Production ignores it but still rejects a value not on that list.
+      def id_status(country:, id_type:, sandbox_status: nil, timeout: nil)
+        query = { 'country' => country, 'id_type' => id_type, 'sandbox_status' => sandbox_status }.compact
         response = @client.call(:id_status, query: query, timeout: timeout)
         Generated::Models::IdStatusResponse.from(response.json)
       end
