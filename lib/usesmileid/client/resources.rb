@@ -36,6 +36,17 @@ module SmileID
         raise Errors::ValidationError.new(message)
       end
 
+      # use_enrolled_image is a token grant for one named user. Checked before
+      # any request is made.
+      def check_enrolled_image!(use_enrolled_image, user_id)
+        unless [true, false].include?(use_enrolled_image)
+          raise Errors::ValidationError.new('use_enrolled_image must be true or false')
+        end
+        return unless use_enrolled_image && user_id.to_s.strip.empty?
+
+        raise Errors::ValidationError.new('user_id is required when use_enrolled_image is true')
+      end
+
       def accepted(response)
         Generated::Models::AcceptedResponse.from(response.json)
       end
@@ -158,41 +169,53 @@ module SmileID
 
     # POST /v3/document_verification, /v3/enhanced_document_verification and
     # /v3/residency_document_verification
+    #
+    # selfie_image and liveness_images are optional, as in the spec. The API
+    # requires them unless the job's token grants use_enrolled_image. With
+    # use_enrolled_image: true the document is compared against user_id's
+    # enrolled selfie: selfie_image is not sent, because the API would ignore
+    # it, and liveness_images may be left out or sent to be checked against
+    # the enrolled selfie. The grant is bound into this job's token, never
+    # sent in the body.
     class Documents < Base
-      def verify(selfie_image:, liveness_images:, document:, consent:, country:, user_details:,
-                 document_back: nil, id_type: nil, callback_url: nil,
+      def verify(document:, consent:, country:, user_details:, selfie_image: nil, liveness_images: nil,
+                 document_back: nil, id_type: nil, callback_url: nil, use_enrolled_image: false,
                  partner_params: nil, metadata: nil, user_id: nil, timeout: nil)
+        check_enrolled_image!(use_enrolled_image, user_id)
         form = document_form(
           selfie_image: selfie_image, liveness_images: liveness_images, document: document,
           document_back: document_back, consent: consent, country: country, id_type: id_type,
-          user_details: user_details, callback_url: callback_url,
+          user_details: user_details, callback_url: callback_url, use_enrolled_image: use_enrolled_image,
           partner_params: partner_params, metadata: metadata, user_id: user_id
         )
-        accepted(@client.call(:document_verification, form: form, timeout: timeout))
+        submit(:document_verification, form, use_enrolled_image, timeout)
       end
 
       # id_type is REQUIRED for enhanced document verification (spec section 6.3).
-      def verify_enhanced(id_type:, selfie_image:, liveness_images:, document:, consent:, country:,
-                          user_details:, document_back: nil, callback_url: nil,
-                          partner_params: nil, metadata: nil, user_id: nil, timeout: nil)
+      def verify_enhanced(id_type:, document:, consent:, country:, user_details:,
+                          selfie_image: nil, liveness_images: nil, document_back: nil, callback_url: nil,
+                          use_enrolled_image: false, partner_params: nil, metadata: nil, user_id: nil,
+                          timeout: nil)
         if id_type.to_s.empty?
           raise Errors::ValidationError.new('id_type is required for enhanced document verification')
         end
 
+        check_enrolled_image!(use_enrolled_image, user_id)
         form = document_form(
           selfie_image: selfie_image, liveness_images: liveness_images, document: document,
           document_back: document_back, consent: consent, country: country, id_type: id_type,
-          user_details: user_details, callback_url: callback_url,
+          user_details: user_details, callback_url: callback_url, use_enrolled_image: use_enrolled_image,
           partner_params: partner_params, metadata: metadata, user_id: user_id
         )
-        accepted(@client.call(:enhanced_document_verification, form: form, timeout: timeout))
+        submit(:enhanced_document_verification, form, use_enrolled_image, timeout)
       end
 
       # POST /v3/residency_document_verification. The document is a passport
       # and the visa endorsed in it is read as well, so id_type defaults to, and must be, PASSPORT.
-      def verify_residency(selfie_image:, liveness_images:, document:, visa:, consent:,
-                           country:, user_details:, id_type: 'PASSPORT', document_back: nil,
-                           callback_url: nil, partner_params: nil, metadata: nil, user_id: nil, timeout: nil)
+      def verify_residency(document:, visa:, consent:, country:, user_details:,
+                           selfie_image: nil, liveness_images: nil, id_type: 'PASSPORT', document_back: nil,
+                           callback_url: nil, use_enrolled_image: false, partner_params: nil, metadata: nil,
+                           user_id: nil, timeout: nil)
         id_type = 'PASSPORT' if id_type.to_s.empty?
         unless id_type.to_s == 'PASSPORT'
           raise Errors::ValidationError.new('id_type must be PASSPORT for residency document verification')
@@ -201,25 +224,30 @@ module SmileID
           raise Errors::ValidationError.new('visa is required for residency document verification')
         end
 
+        check_enrolled_image!(use_enrolled_image, user_id)
         form = document_form(
           selfie_image: selfie_image, liveness_images: liveness_images, document: document,
           document_back: document_back, consent: consent, country: country, id_type: id_type,
-          user_details: user_details, callback_url: callback_url,
+          user_details: user_details, callback_url: callback_url, use_enrolled_image: use_enrolled_image,
           partner_params: partner_params, metadata: metadata, user_id: user_id
         ).merge('visa' => visa)
-        accepted(@client.call(:residency_document_verification, form: form, timeout: timeout))
+        submit(:residency_document_verification, form, use_enrolled_image, timeout)
       end
 
       private
 
+      def submit(op_key, form, use_enrolled_image, timeout)
+        accepted(@client.call(op_key, form: form, timeout: timeout, use_enrolled_image: use_enrolled_image))
+      end
+
       def document_form(selfie_image:, liveness_images:, document:, document_back:, consent:,
-                        country:, id_type:, user_details:, callback_url:, partner_params:, metadata:,
-                        user_id:)
+                        country:, id_type:, user_details:, callback_url:, use_enrolled_image:,
+                        partner_params:, metadata:, user_id:)
         {
           'country' => country,
           'id_type' => id_type,
           'user_id' => user_id,
-          'selfie_image' => selfie_image,
+          'selfie_image' => (selfie_image unless use_enrolled_image),
           'liveness_images' => liveness_images,
           'document' => document,
           'document_back' => document_back,
@@ -241,17 +269,11 @@ module SmileID
                  selfie_image: nil, liveness_images: nil, use_enrolled_image: false,
                  callback_url: nil, sandbox_result: nil,
                  partner_params: nil, metadata: nil, user_id: nil, timeout: nil)
-        unless [true, false].include?(use_enrolled_image)
-          raise Errors::ValidationError.new('use_enrolled_image must be true or false')
-        end
-
-        if use_enrolled_image
-          if user_id.to_s.strip.empty?
-            raise Errors::ValidationError.new('user_id is required when use_enrolled_image is true')
-          end
-        else
+        check_enrolled_image!(use_enrolled_image, user_id)
+        unless use_enrolled_image
           require_images!(selfie_image, liveness_images, 'unless use_enrolled_image is true')
         end
+
         form = {
           'country' => country,
           'id_type' => id_type,
@@ -485,6 +507,9 @@ module SmileID
 
     # POST /v3/aml and /v3/aml/sync
     class Aml < Base
+      IDEMPOTENCY_KEY = /\A[A-Za-z0-9_-]{16,128}\z/
+      private_constant :IDEMPOTENCY_KEY
+
       # Queues a One-Time AML screening. The result arrives on callback_url.
       def submit(countries:, full_name:, user_details:, consent:, birth_year: nil,
                  strict_match: nil, aliases: nil, search_existing_user: nil,
@@ -502,7 +527,9 @@ module SmileID
       # Runs the same screening and returns the terminal result in the response.
       # callback_url is optional: no callback is sent, but a given one is kept
       # for replay. Send the same idempotency_key on a retry to get the original
-      # result instead of a second, billed screening. A provider timeout raises
+      # result instead of a second, billed screening. With an idempotency_key
+      # the call is retried like a GET, on connection errors and on 408, 429
+      # and 5xx; without one it is never retried. A provider timeout raises
       # SmileIDError with status_code 408; nothing is billed and the job is
       # final in `error`, so resubmit rather than poll. A 500 with a job_id
       # can be read with verifications.retrieve(error.job_id).
@@ -511,6 +538,12 @@ module SmileID
                       callback_url: nil, partner_params: nil, metadata: nil, user_id: nil,
                       idempotency_key: nil, timeout: nil)
         Config.validate_callback_url!(callback_url) if callback_url
+        if !idempotency_key.nil? && !IDEMPOTENCY_KEY.match?(idempotency_key.to_s)
+          raise Errors::ValidationError.new(
+            'idempotency_key must be 16 to 128 characters of A-Z, a-z, 0-9, - and _'
+          )
+        end
+
         form = aml_form(
           countries: countries, full_name: full_name, user_details: user_details,
           consent: consent, birth_year: birth_year, strict_match: strict_match,

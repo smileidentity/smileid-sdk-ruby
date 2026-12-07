@@ -14,6 +14,9 @@ module SmileID
                                                 .select(&:product)
                                                 .to_h { |op| [op.path, op.product] }.freeze
 
+    IDEMPOTENCY_KEY_HEADER = 'SmileID-Idempotency-Key'
+    private_constant :IDEMPOTENCY_KEY_HEADER
+
     attr_reader :config
 
     def initialize(partner_id:, api_key:, environment: :sandbox,
@@ -82,14 +85,17 @@ module SmileID
     # Execute an operation end to end: mint its token, build the request, attach
     # auth and telemetry, send it, and either return the response or raise a
     # typed error (spec section 2A, 7). Every authenticated call mints its own
-    # token; retries of an idempotent call reuse it.
+    # token; retries of an idempotent call reuse it. A call that carries a
+    # SmileID-Idempotency-Key header is retried too: the server answers a
+    # repeated key with the original result instead of running the job again.
     #
     # The SDK's own resources send user_id in the form. user_id_header sends
     # the legacy User-ID header instead and is kept only for direct callers.
     # use_enrolled_image and allow_new_enroll are token grants: they go on the
     # token request, never in the job body.
     #
-    # @return [SmileID::Response] on a success status for the operation.
+    # @return [SmileID::Response] on any 2xx status, or a non-2xx status the
+    #   operation lists in success_statuses (the status endpoint's 404).
     def call(op_key, form: nil, path_params: {}, query: {}, user_id_header: nil, timeout: nil,
              use_enrolled_image: false, allow_new_enroll: false, extra_headers: nil)
       op = Generated::Operations.fetch(op_key)
@@ -101,9 +107,10 @@ module SmileID
       end
 
       headers = build_headers(op, content_type, user_id_header, token).merge(extra_headers || {})
+      retryable = op.idempotent || headers.keys.any? { |name| name.to_s.casecmp?(IDEMPOTENCY_KEY_HEADER) }
       response = @transport.send_request(
         method: op.http_method, url: url, headers: headers, query: query || {},
-        body: body, retryable: op.idempotent, timeout: timeout
+        body: body, retryable: retryable, timeout: timeout
       )
       handle(op, response)
     end
@@ -160,7 +167,7 @@ module SmileID
         timeout: timeout
       )
 
-      unless response.status == 200
+      unless success?(response.status)
         raise Errors.from_response(
           status_code: response.status,
           body: response.json,
@@ -208,7 +215,7 @@ module SmileID
     end
 
     def handle(op, response)
-      if op.success_statuses.include?(response.status)
+      if success?(response.status) || op.success_statuses.include?(response.status)
         return response if response.json.is_a?(Hash)
 
         raise Errors::UnexpectedResponseError.new(
@@ -226,6 +233,10 @@ module SmileID
         raw_body: response.raw_body,
         headers: response.headers
       )
+    end
+
+    def success?(status)
+      (200..299).cover?(status)
     end
 
     def interpolate(path, path_params)
