@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [13.5.0] - 2026-12-08
+
 ### Added
 
 - `use_enrolled_image:` on `documents.verify`, `documents.verify_enhanced` and `documents.verify_residency`. With `use_enrolled_image: true` the document is compared against the enrolled selfie of `user_id`, which is then required. The grant is bound into the job's token, `selfie_image` is not sent because the API ignores it, and `liveness_images` may be left out or sent to be checked against the enrolled selfie.
@@ -118,7 +120,8 @@ First public release.
 - Typed errors under `SmileID::Errors`, keyed on HTTP status.
 - Bank codes, supported ID types and supported documents lookups.
 
-[Unreleased]: https://github.com/smileidentity/smileid-sdk-ruby/compare/v13.4.0...HEAD
+[Unreleased]: https://github.com/smileidentity/smileid-sdk-ruby/compare/v13.5.0...HEAD
+[13.5.0]: https://github.com/smileidentity/smileid-sdk-ruby/compare/v13.4.0...v13.5.0
 [13.4.0]: https://github.com/smileidentity/smileid-sdk-ruby/compare/v13.3.0...v13.4.0
 [13.3.0]: https://github.com/smileidentity/smileid-sdk-ruby/compare/v13.2.0...v13.3.0
 [13.2.0]: https://github.com/smileidentity/smileid-sdk-ruby/compare/v13.1.0...v13.2.0
