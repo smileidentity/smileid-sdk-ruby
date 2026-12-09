@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [13.6.0] - 2026-12-09
+
 ### Added
 
 - `EnhancedKycResult#id_fields`, from the `id_fields` object the spec now lists in the Enhanced KYC result: what the ID authority returned, as an `EnhancedKycIdFields` with an `EnhancedKycAddress` in `address`. It is `nil` on block and error outcomes.
@@ -124,7 +126,8 @@ First public release.
 - Typed errors under `SmileID::Errors`, keyed on HTTP status.
 - Bank codes, supported ID types and supported documents lookups.
 
-[Unreleased]: https://github.com/smileidentity/smileid-sdk-ruby/compare/v13.5.0...HEAD
+[Unreleased]: https://github.com/smileidentity/smileid-sdk-ruby/compare/v13.6.0...HEAD
+[13.6.0]: https://github.com/smileidentity/smileid-sdk-ruby/compare/v13.5.0...v13.6.0
 [13.5.0]: https://github.com/smileidentity/smileid-sdk-ruby/compare/v13.4.0...v13.5.0
 [13.4.0]: https://github.com/smileidentity/smileid-sdk-ruby/compare/v13.3.0...v13.4.0
 [13.3.0]: https://github.com/smileidentity/smileid-sdk-ruby/compare/v13.2.0...v13.3.0
