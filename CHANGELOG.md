@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `EnhancedKycResult#id_fields`, from the `id_fields` object the spec now lists in the Enhanced KYC result: what the ID authority returned, as an `EnhancedKycIdFields` with an `EnhancedKycAddress` in `address`. It is `nil` on block and error outcomes.
 - `use_enrolled_image:` on `documents.verify`, `documents.verify_enhanced` and `documents.verify_residency`. With `use_enrolled_image: true` the document is compared against the enrolled selfie of `user_id`, which is then required. The grant is bound into the job's token, `selfie_image` is not sent because the API ignores it, and `liveness_images` may be left out or sent to be checked against the enrolled selfie.
 - `JobStatus#created_at`, from the `created_at` field that `GET /v3/status/{job_id}` always returns: when the API generated the status response.
 - `services.id_status` takes an optional `sandbox_status:` query parameter, for sandbox only. It fakes the provider's state: `online` (the default), `interruption`, `offline` or `no_data` (a 400 no-data error). Production ignores it but still rejects a value not on that list.

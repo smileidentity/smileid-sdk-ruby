@@ -191,18 +191,59 @@ module SmileID
         end
       end
 
+      # The address split into parts, in `EnhancedKycIdFields#address`. A part
+      # is nil when the authority returns only `address_unparsed`.
+      class EnhancedKycAddress
+        FIELDS = %w[address_line_1 address_line_2 locality sub_admin_area main_admin_area
+                    postal_code country].freeze
+
+        attr_reader(*FIELDS, :raw)
+
+        def initialize(hash)
+          FIELDS.each { |name| instance_variable_set("@#{name}", hash[name]) }
+          @raw = hash
+        end
+
+        def self.from(hash)
+          new(hash)
+        end
+      end
+
+      # What the ID authority returned for the ID, in `EnhancedKycResult#id_fields`.
+      # A field is nil when the authority does not return it. `address` is an
+      # EnhancedKycAddress, or nil when the body has none.
+      class EnhancedKycIdFields
+        FIELDS = %w[first_name other_names last_name full_name id_number date_of_birth gender
+                    issuance_date is_deceased expiration_date photo_url phone_number
+                    phone_number_2 document_link address_unparsed secondary_id_number nationality
+                    country_of_birth place_of_birth place_of_issuance occupation email title
+                    date_of_death id_status region_of_origin local_area_of_origin marital_status].freeze
+
+        attr_reader(*FIELDS, :address, :raw)
+
+        def initialize(hash)
+          FIELDS.each { |name| instance_variable_set("@#{name}", hash[name]) }
+          @address = hash['address'] && EnhancedKycAddress.from(hash['address'])
+          @raw = hash
+        end
+
+        def self.from(hash)
+          new(hash)
+        end
+      end
+
       # Result of an Enhanced KYC verification: the body of
       # POST /v3/enhanced_kyc/sync, which is the payload the async callback
       # would have delivered. `status` is `clear`, `block`, `attention` or
-      # `error`. The spec documents only the fields every callback shares, so
-      # those are read here; anything else the ID authority returned is in
-      # `raw`. `job_id` and `user_id` come from the SmileID-Job-ID and User-ID
+      # `error`. `id_fields` is an EnhancedKycIdFields, or nil when the ID
+      # authority returned nothing (block and error outcomes). Anything the
+      # spec doesn't list is in `raw`. `job_id` and `user_id` come from the SmileID-Job-ID and User-ID
       # headers, or from the body when a header is absent or blank.
       # `response_signature` and `response_timestamp` are the
       # Response-Signature and Response-Timestamp headers, or nil.
       class EnhancedKycResult
         attr_reader :status, :message, :reason, :created_at, :completed_at, :product,
-                    :partner_params, :user_provided_info, :consent, :antifraud,
+                    :partner_params, :id_fields, :user_provided_info, :consent, :antifraud,
                     :device_signals, :kyc_receipt,
                     :job_id, :user_id, :response_signature, :response_timestamp, :raw
 
@@ -214,6 +255,7 @@ module SmileID
           @completed_at = hash['completed_at']
           @product = hash['product']
           @partner_params = hash['partner_params']
+          @id_fields = hash['id_fields'] && EnhancedKycIdFields.from(hash['id_fields'])
           @user_provided_info = hash['user_provided_info']
           @consent = hash['consent']
           @antifraud = hash['antifraud']

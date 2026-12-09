@@ -133,6 +133,34 @@ RSpec.describe SmileID::Generated::Models do
         .to eq([nil, nil])
     end
 
+    it 'parses id_fields and its address into typed models' do
+      id_fields = { 'first_name' => 'Amina', 'other_names' => 'Fatou', 'last_name' => 'Clearwater',
+                    'full_name' => 'Amina Fatou Clearwater', 'id_number' => '12345678901',
+                    'date_of_birth' => '1990-01-01', 'gender' => 'F', 'is_deceased' => false,
+                    'photo_url' => 'https://example.com/p.jpg', 'marital_status' => nil,
+                    'address' => { 'address_line_1' => '1 Main St', 'locality' => 'Lagos',
+                                   'country' => 'NG' } }
+      result = described_class.from(body.merge('id_fields' => id_fields))
+      ids = result.id_fields
+      expect(ids).to be_a(SmileID::Generated::Models::EnhancedKycIdFields)
+      expect([ids.first_name, ids.other_names, ids.last_name, ids.full_name, ids.id_number,
+              ids.date_of_birth, ids.gender, ids.is_deceased, ids.photo_url, ids.marital_status, ids.email])
+        .to eq(['Amina', 'Fatou', 'Clearwater', 'Amina Fatou Clearwater', '12345678901',
+                '1990-01-01', 'F', false, 'https://example.com/p.jpg', nil, nil])
+      expect(ids.address).to be_a(SmileID::Generated::Models::EnhancedKycAddress)
+      expect([ids.address.address_line_1, ids.address.locality, ids.address.country, ids.address.postal_code])
+        .to eq(['1 Main St', 'Lagos', 'NG', nil])
+      expect(ids.raw).to eq(id_fields)
+      expect(ids.address.raw).to eq(id_fields['address'])
+    end
+
+    it 'has nil id_fields when the authority returned none, and a nil address without one' do
+      expect(described_class.from(body.merge('id_fields' => nil)).id_fields).to be_nil
+      expect(described_class.from(body).id_fields).to be_nil
+      no_address = described_class.from(body.merge('id_fields' => { 'first_name' => 'A' }))
+      expect(no_address.id_fields.address).to be_nil
+    end
+
     it 'keeps untyped body fields in raw' do
       id_info = { 'full_name' => 'Amina Fatou Clearwater', 'dob' => '1990-01-01' }
       result = described_class.from(body.merge('id_info' => id_info, 'photo' => 'base64'))

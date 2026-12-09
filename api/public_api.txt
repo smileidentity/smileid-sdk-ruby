@@ -21,6 +21,8 @@ class SmileID::Generated::Models::AmlMonitoringNewsItem < Object
 class SmileID::Generated::Models::AmlMonitoringNewsResponse < Object
 class SmileID::Generated::Models::BankCodesResponse < Object
 class SmileID::Generated::Models::BasicKycResult < Object
+class SmileID::Generated::Models::EnhancedKycAddress < Object
+class SmileID::Generated::Models::EnhancedKycIdFields < Object
 class SmileID::Generated::Models::EnhancedKycResult < Object
 class SmileID::Generated::Models::IdStatusResponse < Object
 class SmileID::Generated::Models::JobStatus < Object
@@ -58,6 +60,8 @@ constant SmileID::Consent::NOTICE_LANGUAGE: Regexp
 constant SmileID::Errors::JOB_ID_HEADER: String
 constant SmileID::Errors::REQUEST_ID_HEADERS: Array
 constant SmileID::Errors::STATUS_CLASSES: Hash
+constant SmileID::Generated::Models::EnhancedKycAddress::FIELDS: Array
+constant SmileID::Generated::Models::EnhancedKycIdFields::FIELDS: Array
 constant SmileID::Generated::Models::SmileLink::FIELDS: Array
 constant SmileID::Generated::Operations::OPS: Hash
 constant SmileID::Helpers::Multipart::BINARY_ARRAY_FIELDS: Array
@@ -200,11 +204,54 @@ method SmileID::Generated::Models::BasicKycResult#user_id()
 method SmileID::Generated::Models::BasicKycResult#user_provided_info()
 method SmileID::Generated::Models::BasicKycResult.from(hash, headers = ?)
 method SmileID::Generated::Models::BasicKycResult.new(hash, headers = ?)
+method SmileID::Generated::Models::EnhancedKycAddress#address_line_1()
+method SmileID::Generated::Models::EnhancedKycAddress#address_line_2()
+method SmileID::Generated::Models::EnhancedKycAddress#country()
+method SmileID::Generated::Models::EnhancedKycAddress#locality()
+method SmileID::Generated::Models::EnhancedKycAddress#main_admin_area()
+method SmileID::Generated::Models::EnhancedKycAddress#postal_code()
+method SmileID::Generated::Models::EnhancedKycAddress#raw()
+method SmileID::Generated::Models::EnhancedKycAddress#sub_admin_area()
+method SmileID::Generated::Models::EnhancedKycAddress.from(hash)
+method SmileID::Generated::Models::EnhancedKycAddress.new(hash)
+method SmileID::Generated::Models::EnhancedKycIdFields#address()
+method SmileID::Generated::Models::EnhancedKycIdFields#address_unparsed()
+method SmileID::Generated::Models::EnhancedKycIdFields#country_of_birth()
+method SmileID::Generated::Models::EnhancedKycIdFields#date_of_birth()
+method SmileID::Generated::Models::EnhancedKycIdFields#date_of_death()
+method SmileID::Generated::Models::EnhancedKycIdFields#document_link()
+method SmileID::Generated::Models::EnhancedKycIdFields#email()
+method SmileID::Generated::Models::EnhancedKycIdFields#expiration_date()
+method SmileID::Generated::Models::EnhancedKycIdFields#first_name()
+method SmileID::Generated::Models::EnhancedKycIdFields#full_name()
+method SmileID::Generated::Models::EnhancedKycIdFields#gender()
+method SmileID::Generated::Models::EnhancedKycIdFields#id_number()
+method SmileID::Generated::Models::EnhancedKycIdFields#id_status()
+method SmileID::Generated::Models::EnhancedKycIdFields#is_deceased()
+method SmileID::Generated::Models::EnhancedKycIdFields#issuance_date()
+method SmileID::Generated::Models::EnhancedKycIdFields#last_name()
+method SmileID::Generated::Models::EnhancedKycIdFields#local_area_of_origin()
+method SmileID::Generated::Models::EnhancedKycIdFields#marital_status()
+method SmileID::Generated::Models::EnhancedKycIdFields#nationality()
+method SmileID::Generated::Models::EnhancedKycIdFields#occupation()
+method SmileID::Generated::Models::EnhancedKycIdFields#other_names()
+method SmileID::Generated::Models::EnhancedKycIdFields#phone_number()
+method SmileID::Generated::Models::EnhancedKycIdFields#phone_number_2()
+method SmileID::Generated::Models::EnhancedKycIdFields#photo_url()
+method SmileID::Generated::Models::EnhancedKycIdFields#place_of_birth()
+method SmileID::Generated::Models::EnhancedKycIdFields#place_of_issuance()
+method SmileID::Generated::Models::EnhancedKycIdFields#raw()
+method SmileID::Generated::Models::EnhancedKycIdFields#region_of_origin()
+method SmileID::Generated::Models::EnhancedKycIdFields#secondary_id_number()
+method SmileID::Generated::Models::EnhancedKycIdFields#title()
+method SmileID::Generated::Models::EnhancedKycIdFields.from(hash)
+method SmileID::Generated::Models::EnhancedKycIdFields.new(hash)
 method SmileID::Generated::Models::EnhancedKycResult#antifraud()
 method SmileID::Generated::Models::EnhancedKycResult#completed_at()
 method SmileID::Generated::Models::EnhancedKycResult#consent()
 method SmileID::Generated::Models::EnhancedKycResult#created_at()
 method SmileID::Generated::Models::EnhancedKycResult#device_signals()
+method SmileID::Generated::Models::EnhancedKycResult#id_fields()
 method SmileID::Generated::Models::EnhancedKycResult#job_id()
 method SmileID::Generated::Models::EnhancedKycResult#kyc_receipt()
 method SmileID::Generated::Models::EnhancedKycResult#message()

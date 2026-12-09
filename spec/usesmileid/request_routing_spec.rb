@@ -279,6 +279,8 @@ RSpec.describe 'request routing' do
         status: 'clear', message: 'Verification successful', reason: nil,
         created_at: '2026-03-10T12:00:00.000Z', completed_at: '2026-03-10T12:00:03.000Z',
         product: 'enhanced_kyc', partner_params: { order_id: 'ORD-1' },
+        id_fields: { first_name: 'Amina', last_name: 'Clearwater', id_number: '12345678901',
+                     address: { 'address_line_1' => '1 Main St', country: 'NG' } },
         user_provided_info: { given_names: 'Amina Fatou', last_name: 'Clearwater',
                               email: 'amina.clearwater@example.com', id_number: '12345678901' },
         consent: { granted: true }, antifraud: nil, device_signals: nil,
@@ -340,6 +342,8 @@ RSpec.describe 'request routing' do
       expect(result.completed_at).to eq('2026-03-10T12:00:03.000Z')
       expect(result.partner_params).to eq('order_id' => 'ORD-1')
       expect(result.user_provided_info['last_name']).to eq('Clearwater')
+      expect(result.id_fields.first_name).to eq('Amina')
+      expect(result.id_fields.address.address_line_1).to eq('1 Main St')
       expect(result.consent).to eq('granted' => true)
       expect(result.antifraud).to be_nil
       expect(result.device_signals).to be_nil
