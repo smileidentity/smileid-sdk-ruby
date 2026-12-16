@@ -1253,4 +1253,103 @@ RSpec.describe 'request routing' do
       expect(stub).to have_been_requested
     end
   end
+
+  # device_details (spec DeviceDetails): the end user's IP as your server saw
+  # it, sent as a JSON part on every job-creating operation.
+  describe 'device_details' do
+    let(:device_details) { [{ name: 'ip', value: '102.89.1.10' }] }
+    let(:json_part) do
+      "name=\"device_details\"\r\nContent-Type: application/json\r\n\r\n" \
+        '[{"name":"ip","value":"102.89.1.10"}]'
+    end
+    let(:images) { { selfie_image: 's', liveness_images: %w[a b c d e f] } }
+    let(:kyc) { { country: 'NG', id_type: 'NIN', id_number: '12345678901' } }
+    let(:cases) do
+      {
+        '/v3/enhanced_kyc' => ->(c, d) { c.enhanced_kyc.verify(**kyc, **entry_args, **d) },
+        '/v3/basic_kyc' => ->(c, d) { c.basic_kyc.verify(**kyc, **entry_args, **d) },
+        '/v3/document_verification' => lambda { |c, d|
+          c.documents.verify(document: 'd', country: 'NG', **images, **entry_args, **d)
+        },
+        '/v3/enhanced_document_verification' => lambda { |c, d|
+          c.documents.verify_enhanced(id_type: 'PASSPORT', document: 'd', country: 'NG',
+                                      **images, **entry_args, **d)
+        },
+        '/v3/residency_document_verification' => lambda { |c, d|
+          c.documents.verify_residency(document: 'd', visa: 'v', country: 'ZA', **images, **entry_args, **d)
+        },
+        '/v3/biometric_kyc' => ->(c, d) { c.biometric_kyc.verify(**kyc, **images, **entry_args, **d) },
+        '/v3/registration' => ->(c, d) { c.biometric.enroll(**images, **entry_args, **d) },
+        '/v3/authentication' => lambda { |c, d|
+          c.biometric.authenticate(user_id: 'u1', **images, **entry_args, **d)
+        },
+        '/v3/compare' => lambda { |c, d|
+          c.biometric.compare(selfie_image: 's', comparison_image: 'c',
+                              comparison_image_type: 'ID_PHOTO', **entry_args, **d)
+        },
+        '/v3/address' => lambda { |c, d|
+          c.address.verify(address: '1 Main St', country: 'NG', id_number: '123', **entry_args, **d)
+        },
+        '/v3/phone' => lambda { |c, d|
+          c.phone.verify(country: 'NG', phone_number: '+2348012345678', **entry_args, **d)
+        },
+        '/v3/aml' => ->(c, d) { c.aml.submit(countries: ['NG'], full_name: 'J D', **entry_args, **d) },
+        '/v3/aml/monitoring' => lambda { |c, d|
+          c.aml_monitoring.submit(countries: ['NG'], full_name: 'J D', **entry_args, **d)
+        }
+      }
+    end
+
+    def capture_post(path)
+      captured = nil
+      stub_request(:post, "#{TestHelpers::SANDBOX}#{path}").to_return do |request|
+        captured = request
+        { status: 202, body: accepted_body(status: 'accepted'),
+          headers: { 'Content-Type' => 'application/json' } }
+      end
+      yield
+      captured.body.dup.force_encoding('UTF-8')
+    end
+
+    it 'sends device_details as a JSON part on every async operation' do
+      cases.each do |path, call|
+        body = capture_post(path) { call.call(client, device_details: device_details) }
+        expect(body).to include(json_part), path
+      end
+    end
+
+    it 'leaves device_details out when it is not given' do
+      cases.each do |path, call|
+        body = capture_post(path) { call.call(client, {}) }
+        expect(body).not_to include('device_details'), path
+      end
+    end
+
+    it 'sends device_details on the sync operations' do
+      sync = {
+        '/v3/enhanced_kyc/sync' => lambda { |c|
+          c.enhanced_kyc.verify_sync(**kyc, **entry_args, device_details: device_details)
+        },
+        '/v3/basic_kyc/sync' => lambda { |c|
+          c.basic_kyc.verify_sync(**kyc, **entry_args, device_details: device_details)
+        },
+        '/v3/aml/sync' => lambda { |c|
+          c.aml.submit_sync(countries: ['NG'], full_name: 'J D', **entry_args, device_details: device_details)
+        }
+      }
+      signals = { device_details: { ip: '102.89.1.10', ip_information: { city: 'Lagos', country: 'NG' } } }
+      sync.each do |path, call|
+        captured = nil
+        stub_request(:post, "#{TestHelpers::SANDBOX}#{path}").to_return do |request|
+          captured = request
+          { status: 200, body: JSON.generate(status: 'clear', device_signals: signals),
+            headers: { 'Content-Type' => 'application/json' } }
+        end
+        result = call.call(client)
+        expect(captured.body.dup.force_encoding('UTF-8')).to include(json_part), path
+        expect(result.device_signals['device_details']['ip']).to eq('102.89.1.10'), path
+        expect(result.device_signals['device_details']['ip_information']['city']).to eq('Lagos'), path
+      end
+    end
+  end
 end
