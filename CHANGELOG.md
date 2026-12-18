@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [13.7.0] - 2026-12-18
+
+### Added
+
+- `device_details:` on every job-creating operation: `enhanced_kyc.verify` and `verify_sync`, `basic_kyc.verify` and `verify_sync`, `documents.verify`, `verify_enhanced` and `verify_residency`, `biometric_kyc.verify`, `biometric.enroll`, `authenticate` and `compare`, `address.verify`, `phone.verify`, `aml.submit` and `submit_sync`, and `aml_monitoring.submit`. Pass an array such as `[{ name: 'ip', value: '102.89.1.10' }]` with the end user's IP address as your server saw it. It is sent as a JSON part, and not sent when omitted. Send either `device_details` or `metadata`, not both.
+- The `device_signals` hash on `BasicKycResult`, `EnhancedKycResult` and `OneTimeAmlResult` now carries `device_details` with the canonical `ip` and its `ip_information`, when the request sent `device_details`.
+
 ## [13.6.0] - 2026-12-09
 
 ### Added
@@ -126,7 +133,8 @@ First public release.
 - Typed errors under `SmileID::Errors`, keyed on HTTP status.
 - Bank codes, supported ID types and supported documents lookups.
 
-[Unreleased]: https://github.com/smileidentity/smileid-sdk-ruby/compare/v13.6.0...HEAD
+[Unreleased]: https://github.com/smileidentity/smileid-sdk-ruby/compare/v13.7.0...HEAD
+[13.7.0]: https://github.com/smileidentity/smileid-sdk-ruby/compare/v13.6.0...v13.7.0
 [13.6.0]: https://github.com/smileidentity/smileid-sdk-ruby/compare/v13.5.0...v13.6.0
 [13.5.0]: https://github.com/smileidentity/smileid-sdk-ruby/compare/v13.4.0...v13.5.0
 [13.4.0]: https://github.com/smileidentity/smileid-sdk-ruby/compare/v13.3.0...v13.4.0
