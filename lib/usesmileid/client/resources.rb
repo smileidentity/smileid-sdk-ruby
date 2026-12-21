@@ -57,12 +57,13 @@ module SmileID
       # Queues an Enhanced KYC verification. The result arrives on callback_url.
       def verify(country:, id_type:, id_number:, user_details:, consent:,
                  callback_url: nil, bank_code: nil, operator: nil,
-                 partner_params: nil, metadata: nil, user_id: nil, timeout: nil)
+                 partner_params: nil, metadata: nil, device_details: nil, user_id: nil, timeout: nil)
         form = enhanced_kyc_form(
           country: country, id_type: id_type, id_number: id_number,
           user_details: user_details, consent: consent,
           callback_url: resolve_callback(callback_url), bank_code: bank_code,
-          operator: operator, partner_params: partner_params, metadata: metadata, user_id: user_id
+          operator: operator, partner_params: partner_params, metadata: metadata,
+          device_details: device_details, user_id: user_id
         )
         accepted(@client.call(:enhanced_kyc, form: form, timeout: timeout))
       end
@@ -78,13 +79,13 @@ module SmileID
       # job was not created.
       def verify_sync(country:, id_type:, id_number:, user_details:, consent:,
                       callback_url: nil, bank_code: nil, operator: nil,
-                      partner_params: nil, metadata: nil, user_id: nil, timeout: nil)
+                      partner_params: nil, metadata: nil, device_details: nil, user_id: nil, timeout: nil)
         Config.validate_callback_url!(callback_url) if callback_url
         form = enhanced_kyc_form(
           country: country, id_type: id_type, id_number: id_number,
           user_details: user_details, consent: consent, callback_url: callback_url,
           bank_code: bank_code, operator: operator, partner_params: partner_params,
-          metadata: metadata, user_id: user_id
+          metadata: metadata, device_details: device_details, user_id: user_id
         )
         response = @client.call(:enhanced_kyc_sync, form: form, timeout: timeout)
         Generated::Models::EnhancedKycResult.from(response.json, response.headers)
@@ -93,7 +94,7 @@ module SmileID
       private
 
       def enhanced_kyc_form(country:, id_type:, id_number:, user_details:, consent:, callback_url:,
-                            bank_code:, operator:, partner_params:, metadata:, user_id:)
+                            bank_code:, operator:, partner_params:, metadata:, device_details:, user_id:)
         {
           'country' => country,
           'id_type' => id_type,
@@ -105,7 +106,8 @@ module SmileID
           'bank_code' => bank_code,
           'operator' => operator,
           'partner_params' => partner_params,
-          'metadata' => metadata
+          'metadata' => metadata,
+          'device_details' => device_details
         }.compact
       end
     end
@@ -115,12 +117,13 @@ module SmileID
       # Queues a Basic KYC verification. The result arrives on callback_url.
       def verify(country:, id_type:, id_number:, user_details:, consent:,
                  callback_url: nil, bank_code: nil, operator: nil,
-                 partner_params: nil, metadata: nil, timeout: nil)
+                 partner_params: nil, metadata: nil, device_details: nil, timeout: nil)
         form = basic_kyc_form(
           country: country, id_type: id_type, id_number: id_number,
           user_details: user_details, consent: consent,
           callback_url: resolve_callback(callback_url), bank_code: bank_code,
-          operator: operator, partner_params: partner_params, metadata: metadata
+          operator: operator, partner_params: partner_params, metadata: metadata,
+          device_details: device_details
         )
         accepted(@client.call(:basic_kyc, form: form, timeout: timeout))
       end
@@ -136,13 +139,13 @@ module SmileID
       # job was not created.
       def verify_sync(country:, id_type:, id_number:, user_details:, consent:,
                       callback_url: nil, bank_code: nil, operator: nil,
-                      partner_params: nil, metadata: nil, timeout: nil)
+                      partner_params: nil, metadata: nil, device_details: nil, timeout: nil)
         Config.validate_callback_url!(callback_url) if callback_url
         form = basic_kyc_form(
           country: country, id_type: id_type, id_number: id_number,
           user_details: user_details, consent: consent, callback_url: callback_url,
           bank_code: bank_code, operator: operator, partner_params: partner_params,
-          metadata: metadata
+          metadata: metadata, device_details: device_details
         )
         response = @client.call(:basic_kyc_sync, form: form, timeout: timeout)
         Generated::Models::BasicKycResult.from(response.json, response.headers)
@@ -151,7 +154,7 @@ module SmileID
       private
 
       def basic_kyc_form(country:, id_type:, id_number:, user_details:, consent:, callback_url:,
-                         bank_code:, operator:, partner_params:, metadata:)
+                         bank_code:, operator:, partner_params:, metadata:, device_details:)
         {
           'country' => country,
           'id_type' => id_type,
@@ -162,7 +165,8 @@ module SmileID
           'bank_code' => bank_code,
           'operator' => operator,
           'partner_params' => partner_params,
-          'metadata' => metadata
+          'metadata' => metadata,
+          'device_details' => device_details
         }.compact
       end
     end
@@ -180,13 +184,13 @@ module SmileID
     class Documents < Base
       def verify(document:, consent:, country:, user_details:, selfie_image: nil, liveness_images: nil,
                  document_back: nil, id_type: nil, callback_url: nil, use_enrolled_image: false,
-                 partner_params: nil, metadata: nil, user_id: nil, timeout: nil)
+                 partner_params: nil, metadata: nil, device_details: nil, user_id: nil, timeout: nil)
         check_enrolled_image!(use_enrolled_image, user_id)
         form = document_form(
           selfie_image: selfie_image, liveness_images: liveness_images, document: document,
           document_back: document_back, consent: consent, country: country, id_type: id_type,
           user_details: user_details, callback_url: callback_url, use_enrolled_image: use_enrolled_image,
-          partner_params: partner_params, metadata: metadata, user_id: user_id
+          partner_params: partner_params, metadata: metadata, device_details: device_details, user_id: user_id
         )
         submit(:document_verification, form, use_enrolled_image, timeout)
       end
@@ -194,7 +198,8 @@ module SmileID
       # id_type is REQUIRED for enhanced document verification (spec section 6.3).
       def verify_enhanced(id_type:, document:, consent:, country:, user_details:,
                           selfie_image: nil, liveness_images: nil, document_back: nil, callback_url: nil,
-                          use_enrolled_image: false, partner_params: nil, metadata: nil, user_id: nil,
+                          use_enrolled_image: false, partner_params: nil, metadata: nil,
+                          device_details: nil, user_id: nil,
                           timeout: nil)
         if id_type.to_s.empty?
           raise Errors::ValidationError.new('id_type is required for enhanced document verification')
@@ -205,7 +210,7 @@ module SmileID
           selfie_image: selfie_image, liveness_images: liveness_images, document: document,
           document_back: document_back, consent: consent, country: country, id_type: id_type,
           user_details: user_details, callback_url: callback_url, use_enrolled_image: use_enrolled_image,
-          partner_params: partner_params, metadata: metadata, user_id: user_id
+          partner_params: partner_params, metadata: metadata, device_details: device_details, user_id: user_id
         )
         submit(:enhanced_document_verification, form, use_enrolled_image, timeout)
       end
@@ -215,6 +220,7 @@ module SmileID
       def verify_residency(document:, visa:, consent:, country:, user_details:,
                            selfie_image: nil, liveness_images: nil, id_type: 'PASSPORT', document_back: nil,
                            callback_url: nil, use_enrolled_image: false, partner_params: nil, metadata: nil,
+                           device_details: nil,
                            user_id: nil, timeout: nil)
         id_type = 'PASSPORT' if id_type.to_s.empty?
         unless id_type.to_s == 'PASSPORT'
@@ -229,7 +235,7 @@ module SmileID
           selfie_image: selfie_image, liveness_images: liveness_images, document: document,
           document_back: document_back, consent: consent, country: country, id_type: id_type,
           user_details: user_details, callback_url: callback_url, use_enrolled_image: use_enrolled_image,
-          partner_params: partner_params, metadata: metadata, user_id: user_id
+          partner_params: partner_params, metadata: metadata, device_details: device_details, user_id: user_id
         ).merge('visa' => visa)
         submit(:residency_document_verification, form, use_enrolled_image, timeout)
       end
@@ -242,7 +248,7 @@ module SmileID
 
       def document_form(selfie_image:, liveness_images:, document:, document_back:, consent:,
                         country:, id_type:, user_details:, callback_url:, use_enrolled_image:,
-                        partner_params:, metadata:, user_id:)
+                        partner_params:, metadata:, device_details:, user_id:)
         {
           'country' => country,
           'id_type' => id_type,
@@ -255,7 +261,8 @@ module SmileID
           'consent' => coerce_consent(consent),
           'callback_url' => resolve_callback(callback_url),
           'partner_params' => partner_params,
-          'metadata' => metadata
+          'metadata' => metadata,
+          'device_details' => device_details
         }.compact
       end
     end
@@ -268,7 +275,7 @@ module SmileID
       def verify(consent:, country:, id_type:, id_number:, user_details:,
                  selfie_image: nil, liveness_images: nil, use_enrolled_image: false,
                  callback_url: nil, sandbox_result: nil,
-                 partner_params: nil, metadata: nil, user_id: nil, timeout: nil)
+                 partner_params: nil, metadata: nil, device_details: nil, user_id: nil, timeout: nil)
         check_enrolled_image!(use_enrolled_image, user_id)
         unless use_enrolled_image
           require_images!(selfie_image, liveness_images, 'unless use_enrolled_image is true')
@@ -286,7 +293,8 @@ module SmileID
           'callback_url' => resolve_callback(callback_url),
           'sandbox_result' => sandbox_result,
           'partner_params' => partner_params,
-          'metadata' => metadata
+          'metadata' => metadata,
+          'device_details' => device_details
         }.compact
         accepted(@client.call(:biometric_kyc, form: form, timeout: timeout,
                                               use_enrolled_image: use_enrolled_image))
@@ -300,7 +308,7 @@ module SmileID
       # this job's token, never sent in the body.
       def enroll(selfie_image:, liveness_images:, consent:, user_details:,
                  allow_new_enroll: nil, callback_url: nil, sandbox_result: nil,
-                 partner_params: nil, metadata: nil, user_id: nil, timeout: nil)
+                 partner_params: nil, metadata: nil, device_details: nil, user_id: nil, timeout: nil)
         validate_allow_new_enroll!(allow_new_enroll, user_id)
         form = {
           'selfie_image' => selfie_image,
@@ -311,7 +319,8 @@ module SmileID
           'callback_url' => resolve_callback(callback_url),
           'sandbox_result' => sandbox_result,
           'partner_params' => partner_params,
-          'metadata' => metadata
+          'metadata' => metadata,
+          'device_details' => device_details
         }.compact
         accepted(@client.call(:registration, form: form, timeout: timeout,
                                              allow_new_enroll: allow_new_enroll))
@@ -320,7 +329,7 @@ module SmileID
       # user_id goes in the BODY here (required), not the User-ID header.
       def authenticate(user_id:, consent:, user_details:, selfie_image:, liveness_images:,
                        callback_url: nil, sandbox_result: nil,
-                       partner_params: nil, metadata: nil, timeout: nil)
+                       partner_params: nil, metadata: nil, device_details: nil, timeout: nil)
         require_images!(selfie_image, liveness_images)
         form = {
           'user_id' => user_id,
@@ -331,7 +340,8 @@ module SmileID
           'callback_url' => resolve_callback(callback_url),
           'sandbox_result' => sandbox_result,
           'partner_params' => partner_params,
-          'metadata' => metadata
+          'metadata' => metadata,
+          'device_details' => device_details
         }.compact
         accepted(@client.call(:authentication, form: form, timeout: timeout))
       end
@@ -340,7 +350,7 @@ module SmileID
       # enroll, allow_new_enroll is bound into the token and needs user_id.
       def compare(selfie_image:, comparison_image:, comparison_image_type:, consent:, user_details:,
                   liveness_images: nil, allow_new_enroll: nil, user_id: nil, callback_url: nil,
-                  sandbox_result: nil, partner_params: nil, metadata: nil, timeout: nil)
+                  sandbox_result: nil, partner_params: nil, metadata: nil, device_details: nil, timeout: nil)
         validate_allow_new_enroll!(allow_new_enroll, user_id)
         form = {
           'selfie_image' => selfie_image,
@@ -353,7 +363,8 @@ module SmileID
           'callback_url' => resolve_callback(callback_url),
           'sandbox_result' => sandbox_result,
           'partner_params' => partner_params,
-          'metadata' => metadata
+          'metadata' => metadata,
+          'device_details' => device_details
         }.compact
         accepted(@client.call(:compare, form: form, timeout: timeout,
                                         allow_new_enroll: allow_new_enroll))
@@ -382,7 +393,7 @@ module SmileID
       # body, and is minted for you when omitted.
       def verify(address:, country:, user_details:, consent:, id_number: nil, utility_number: nil,
                  utility_provider: nil, utility_type: nil, user_id: nil, callback_url: nil,
-                 partner_params: nil, metadata: nil, timeout: nil)
+                 partner_params: nil, metadata: nil, device_details: nil, timeout: nil)
         if id_number.to_s.empty? && utility_number.to_s.empty?
           raise Errors::ValidationError.new('either id_number or utility_number is required')
         end
@@ -402,7 +413,8 @@ module SmileID
           'consent' => coerce_consent(consent),
           'callback_url' => resolve_callback(callback_url),
           'partner_params' => partner_params,
-          'metadata' => metadata
+          'metadata' => metadata,
+          'device_details' => device_details
         }.compact
         accepted(@client.call(:address_verification, form: form, timeout: timeout))
       end
@@ -417,7 +429,8 @@ module SmileID
       # user_details is the person's contact number. operator is required for
       # Ghana and id_number for Kenya. user_id goes in the body.
       def verify(country:, phone_number:, user_details:, consent:, operator: nil, id_number: nil,
-                 user_id: nil, callback_url: nil, partner_params: nil, metadata: nil, timeout: nil)
+                 user_id: nil, callback_url: nil, partner_params: nil, metadata: nil,
+                 device_details: nil, timeout: nil)
         if country.to_s == 'KE' && id_number.to_s.empty?
           raise Errors::ValidationError.new('id_number is required for KE')
         end
@@ -435,7 +448,8 @@ module SmileID
           'consent' => coerce_consent(consent),
           'callback_url' => resolve_callback(callback_url),
           'partner_params' => partner_params,
-          'metadata' => metadata
+          'metadata' => metadata,
+          'device_details' => device_details
         }.compact
         accepted(@client.call(:phone_verification, form: form, timeout: timeout))
       end
@@ -513,13 +527,14 @@ module SmileID
       # Queues a One-Time AML screening. The result arrives on callback_url.
       def submit(countries:, full_name:, user_details:, consent:, birth_year: nil,
                  strict_match: nil, aliases: nil, search_existing_user: nil,
-                 callback_url: nil, partner_params: nil, metadata: nil, user_id: nil, timeout: nil)
+                 callback_url: nil, partner_params: nil, metadata: nil,
+                 device_details: nil, user_id: nil, timeout: nil)
         form = aml_form(
           countries: countries, full_name: full_name, user_details: user_details,
           consent: consent, birth_year: birth_year, strict_match: strict_match,
           aliases: aliases, search_existing_user: search_existing_user,
           callback_url: resolve_callback(callback_url), partner_params: partner_params,
-          metadata: metadata, user_id: user_id
+          metadata: metadata, device_details: device_details, user_id: user_id
         )
         accepted(@client.call(:one_time_aml, form: form, timeout: timeout))
       end
@@ -535,7 +550,8 @@ module SmileID
       # can be read with verifications.retrieve(error.job_id).
       def submit_sync(countries:, full_name:, user_details:, consent:, birth_year: nil,
                       strict_match: nil, aliases: nil, search_existing_user: nil,
-                      callback_url: nil, partner_params: nil, metadata: nil, user_id: nil,
+                      callback_url: nil, partner_params: nil, metadata: nil,
+                      device_details: nil, user_id: nil,
                       idempotency_key: nil, timeout: nil)
         Config.validate_callback_url!(callback_url) if callback_url
         if !idempotency_key.nil? && !IDEMPOTENCY_KEY.match?(idempotency_key.to_s)
@@ -549,7 +565,7 @@ module SmileID
           consent: consent, birth_year: birth_year, strict_match: strict_match,
           aliases: aliases, search_existing_user: search_existing_user,
           callback_url: callback_url, partner_params: partner_params,
-          metadata: metadata, user_id: user_id
+          metadata: metadata, device_details: device_details, user_id: user_id
         )
         extra_headers = idempotency_key ? { 'SmileID-Idempotency-Key' => idempotency_key } : nil
         response = @client.call(:one_time_aml_sync, form: form, timeout: timeout,
@@ -560,7 +576,8 @@ module SmileID
       private
 
       def aml_form(countries:, full_name:, user_details:, consent:, birth_year:, strict_match:,
-                   aliases:, search_existing_user:, callback_url:, partner_params:, metadata:, user_id:)
+                   aliases:, search_existing_user:, callback_url:, partner_params:, metadata:,
+                   device_details:, user_id:)
         {
           'countries' => countries,
           'full_name' => full_name,
@@ -573,7 +590,8 @@ module SmileID
           'consent' => coerce_consent(consent),
           'callback_url' => callback_url,
           'partner_params' => partner_params,
-          'metadata' => metadata
+          'metadata' => metadata,
+          'device_details' => device_details
         }.compact
       end
     end
@@ -591,7 +609,8 @@ module SmileID
       # the name from the user's earlier KYC record and needs user_id.
       def submit(countries:, user_details:, consent:, full_name: nil, birth_year: nil,
                  strict_match: nil, aliases: nil, search_existing_user: nil,
-                 callback_url: nil, partner_params: nil, metadata: nil, user_id: nil, timeout: nil)
+                 callback_url: nil, partner_params: nil, metadata: nil,
+                 device_details: nil, user_id: nil, timeout: nil)
         form = {
           'countries' => countries,
           'full_name' => full_name,
@@ -604,7 +623,8 @@ module SmileID
           'consent' => coerce_consent(consent),
           'callback_url' => resolve_callback(callback_url),
           'partner_params' => partner_params,
-          'metadata' => metadata
+          'metadata' => metadata,
+          'device_details' => device_details
         }.compact
         accepted(@client.call(:aml_monitoring, form: form, timeout: timeout))
       end
